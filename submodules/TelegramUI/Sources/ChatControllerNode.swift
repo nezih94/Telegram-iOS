@@ -262,6 +262,9 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         
     let navigateButtons: ChatHistoryNavigationButtons
     
+    private var trackingTimer: CADisplayLink?
+    var transitionEndTime: CFTimeInterval = 0.0
+    
     private var ignoreUpdateHeight = false
     private var overrideUpdateTextInputHeightTransition: ContainedViewLayoutTransition?
     
@@ -338,6 +341,18 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
     
     private var pendingSwitchToChatLocation: PendingSwitchToChatLocation?
     
+    @objc private func trackingTick() {
+        if RunLoop.current.currentMode == .tracking || CACurrentMediaTime() < self.transitionEndTime {
+            self.inputPanelNode?.updateLegacyLiquidGlassFps(fps: 45)
+            self.secondaryInputPanelNode?.updateLegacyLiquidGlassFps(fps: 45)
+            self.navigateButtons.updateLegacyLiquidGlassFps(fps: 45)
+        } else {
+            self.inputPanelNode?.pauseLegacyLiquidGlassDisplay()
+            self.secondaryInputPanelNode?.pauseLegacyLiquidGlassDisplay()
+            self.navigateButtons.pauseLegacyLiquidGlassDisplay()
+        }
+    }
+
     private func updateIsLoading(isLoading: Bool, earlier: Bool, animated: Bool) {
         var useLoadingPlaceholder = self.chatLocation.peerId?.namespace != Namespaces.Peer.CloudUser && self.chatLocation.peerId?.namespace != Namespaces.Peer.SecretChat
         if case let .replyThread(message) = self.chatLocation, message.peerId == self.context.account.peerId {
@@ -752,6 +767,7 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         
         self.navigateButtons = ChatHistoryNavigationButtons(theme: self.chatPresentationInterfaceState.theme, dateTimeFormat: self.chatPresentationInterfaceState.dateTimeFormat, backgroundNode: self.backgroundNode, isChatRotated: historyNodeRotated)
         self.navigateButtons.accessibilityElementsHidden = true
+        self.navigateButtons.targetView = self.contentContainerNode.view
         
         super.init()
 
@@ -850,7 +866,7 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         self.inputPanelClippingNode.addSubnode(self.inputPanelBackgroundNode)
 
         self.wrappingNode.contentNode.addSubnode(self.messageTransitionNode)
-        self.contentContainerNode.contentNode.addSubnode(self.navigateButtons)
+        self.inputPanelContainerNode.addSubnode(self.navigateButtons)
         self.wrappingNode.contentNode.addSubnode(self.presentationContextMarker)
         self.contentContainerNode.contentNode.addSubnode(self.contentDimNode)
         
@@ -859,6 +875,7 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         self.textInputPanelNode = ChatTextInputPanelNode(context: context, presentationInterfaceState: chatPresentationInterfaceState, presentationContext: ChatPresentationContext(context: context, backgroundNode: backgroundNode), presentController: { [weak self] controller in
             self?.interfaceInteraction?.presentController(controller, nil)
         })
+        self.textInputPanelNode?.contentContainerView = self.contentContainerNode.view
         self.textInputPanelNode?.textInputAccessoryPanel = textInputAccessoryPanel
         self.textInputPanelNode?.textInputContextPanel = textInputContextPanel
         self.textInputPanelNode?.storedInputLanguage = chatPresentationInterfaceState.interfaceState.inputLanguage
@@ -954,10 +971,14 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         self.inputMediaNodeDataDisposable?.dispose()
         self.inlineSearchResultsReadyDisposable?.dispose()
         self.loadMoreSearchResultsDisposable?.dispose()
+        self.trackingTimer?.invalidate()
     }
     
     override func didLoad() {
         super.didLoad()
+        
+        self.trackingTimer = CADisplayLink(target: self, selector: #selector(self.trackingTick))
+        self.trackingTimer?.add(to: .main, forMode: .common)
         
         let recognizer = WindowPanRecognizer(target: nil, action: nil)
         recognizer.cancelsTouchesInView = false

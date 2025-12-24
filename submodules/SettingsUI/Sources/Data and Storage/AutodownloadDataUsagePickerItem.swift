@@ -88,6 +88,7 @@ final class AutodownloadDataUsagePickerItem: ListViewItem, ItemListItem {
 
 private final class AutodownloadDataUsagePickerItemNode: ListViewItemNode {
     private let backgroundNode: ASDisplayNode
+    private let contentContainerNode: ASDisplayNode
     private let topStripeNode: ASDisplayNode
     private let bottomStripeNode: ASDisplayNode
     private let maskNode: ASImageNode
@@ -106,6 +107,9 @@ private final class AutodownloadDataUsagePickerItemNode: ListViewItemNode {
     init() {
         self.backgroundNode = ASDisplayNode()
         self.backgroundNode.isLayerBacked = true
+        
+        self.contentContainerNode = ASDisplayNode()
+        self.contentContainerNode.isLayerBacked = false
         
         self.topStripeNode = ASDisplayNode()
         self.topStripeNode.isLayerBacked = true
@@ -133,13 +137,21 @@ private final class AutodownloadDataUsagePickerItemNode: ListViewItemNode {
         
         self.activateArea = AccessibilityAreaNode()
         
+        self.maskNode.isUserInteractionEnabled = false
+        
         super.init(layerBacked: false, dynamicBounce: false)
         
-        self.addSubnode(self.lowTextNode)
-        self.addSubnode(self.mediumTextNode)
-        self.addSubnode(self.highTextNode)
-        self.addSubnode(self.customTextNode)
+        self.addSubnode(self.backgroundNode)
         self.addSubnode(self.activateArea)
+        self.addSubnode(self.contentContainerNode)
+        self.addSubnode(self.topStripeNode)
+        self.addSubnode(self.bottomStripeNode)
+        self.addSubnode(self.maskNode)
+        
+        self.contentContainerNode.addSubnode(self.lowTextNode)
+        self.contentContainerNode.addSubnode(self.mediumTextNode)
+        self.contentContainerNode.addSubnode(self.highTextNode)
+        self.contentContainerNode.addSubnode(self.customTextNode)
         
 //        self.activateArea.increment = { [weak self] in
 //            if let self {
@@ -228,6 +240,7 @@ private final class AutodownloadDataUsagePickerItemNode: ListViewItemNode {
                     strongSelf.maskNode.image = hasCorners ? PresentationResourcesItemList.cornersImage(item.theme, top: hasTopCorners, bottom: hasBottomCorners, glass: item.systemStyle == .glass) : nil
                     
                     strongSelf.backgroundNode.frame = CGRect(origin: CGPoint(x: 0.0, y: -min(insets.top, separatorHeight)), size: CGSize(width: params.width, height: contentSize.height + min(insets.top, separatorHeight) + min(insets.bottom, separatorHeight)))
+                    strongSelf.contentContainerNode.frame = strongSelf.backgroundNode.frame
                     strongSelf.maskNode.frame = strongSelf.backgroundNode.frame.insetBy(dx: params.leftInset, dy: 0.0)
                     strongSelf.topStripeNode.frame = CGRect(origin: CGPoint(x: 0.0, y: -min(insets.top, separatorHeight)), size: CGSize(width: layoutSize.width, height: separatorHeight))
                     strongSelf.bottomStripeNode.frame = CGRect(origin: CGPoint(x: bottomStripeInset, y: contentSize.height + bottomStripeOffset), size: CGSize(width: layoutSize.width - bottomStripeInset, height: separatorHeight))
@@ -278,6 +291,7 @@ private final class AutodownloadDataUsagePickerItemNode: ListViewItemNode {
                                     valueCount: valueCount,
                                     value: value,
                                     markPositions: true,
+                                    snapOnRelease: true,
                                     valueUpdated: { [weak self] position in
                                         guard let self else {
                                             return
@@ -307,8 +321,14 @@ private final class AutodownloadDataUsagePickerItemNode: ListViewItemNode {
                     )
                     if let sliderView = strongSelf.slider.view {
                         if sliderView.superview == nil {
-                            strongSelf.view.addSubview(sliderView)
+                            strongSelf.contentContainerNode.view.addSubview(sliderView)
                         }
+                        
+                        if let componentView = sliderView as? SliderComponent.View, let liquidSlider = componentView.liquidSliderView {
+                            liquidSlider.thumbContainer = strongSelf.view
+                            liquidSlider.targetView = strongSelf.contentContainerNode.view
+                        }
+                        
                         sliderView.frame = CGRect(origin: CGPoint(x: floorToScreenPixels((params.width - sliderSize.width) / 2.0), y: 37.0), size: sliderSize)
                         sliderView.isUserInteractionEnabled = item.enabled
                         sliderView.alpha = item.enabled ? 1.0 : 0.4

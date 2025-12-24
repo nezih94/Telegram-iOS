@@ -1125,6 +1125,7 @@ private final class GiftAuctionBidScreenComponent: Component {
         private let scrollView: ScrollView
         private let scrollContentClippingView: SparseContainerView
         private let scrollContentView: UIView
+        private let contentContainer: UIView
         private let hierarchyTrackingNode: HierarchyTrackingNode
         
         private let topEdgeEffectView: EdgeEffectView
@@ -1208,6 +1209,7 @@ private final class GiftAuctionBidScreenComponent: Component {
             self.scrollContentClippingView.clipsToBounds = true
             
             self.scrollContentView = UIView()
+            self.contentContainer = UIView()
             
             self.hierarchyTrackingNode = HierarchyTrackingNode()
             
@@ -1245,6 +1247,7 @@ private final class GiftAuctionBidScreenComponent: Component {
             self.scrollContentClippingView.addSubview(self.scrollView)
             
             self.scrollView.addSubview(self.scrollContentView)
+            self.scrollContentView.addSubview(self.contentContainer)
             
             self.containerView.addSubview(self.navigationBarContainer)
             
@@ -2303,12 +2306,18 @@ private final class GiftAuctionBidScreenComponent: Component {
             )
             
             if let sliderView = self.slider.view, let sliderBackgroundView = self.sliderBackground.view, let sliderPlusView = self.sliderPlus.view {
+
                 if sliderView.superview == nil {
-                    self.scrollContentView.addSubview(self.badgeStars)
-                    self.scrollContentView.addSubview(sliderBackgroundView)
-                    self.scrollContentView.addSubview(sliderView)
-                    self.scrollContentView.addSubview(sliderPlusView)
+                    self.contentContainer.addSubview(self.badgeStars)
+                    self.contentContainer.addSubview(sliderBackgroundView)
+                    self.contentContainer.addSubview(sliderView)
+                    self.contentContainer.addSubview(sliderPlusView)
                 }
+                if let componentView = sliderView as? SliderComponent.View, let liquidSlider = componentView.liquidSliderView {
+                    liquidSlider.thumbContainer = self.scrollContentView
+                    liquidSlider.targetView = self.contentContainer
+                }
+                
                 transition.setFrame(view: sliderView, frame: sliderFrame)
                 
                 transition.setFrame(view: sliderBackgroundView, frame: sliderBackgroundFrame)
@@ -2349,9 +2358,10 @@ private final class GiftAuctionBidScreenComponent: Component {
                 let sliderForegroundFrame = CGRect(origin: sliderBackgroundFrame.origin, size: CGSize(width: sliderMinWidth + floorToScreenPixels(sliderAreaWidth * progressFraction), height: sliderBackgroundFrame.height))
                 
                 var badgeFrame = CGRect()
+
                 if let badgeView = self.badge.view as? BadgeComponent.View {
                     if badgeView.superview == nil {
-                        self.scrollContentView.insertSubview(badgeView, belowSubview: self.badgeStars)
+                        self.contentContainer.insertSubview(badgeView, belowSubview: self.badgeStars)
                     }
 
                     let apparentBadgeSize = badgeSize
@@ -2557,7 +2567,7 @@ private final class GiftAuctionBidScreenComponent: Component {
                 )
                 if let perkComponentView = statView.view {
                     if perkComponentView.superview == nil {
-                        self.scrollContentView.addSubview(perkComponentView)
+                        self.contentContainer.addSubview(perkComponentView)
                     }
                     transition.setFrame(view: perkComponentView, frame: statFrame)
                 }
@@ -2613,7 +2623,7 @@ private final class GiftAuctionBidScreenComponent: Component {
                     if myGiftsView.superview == nil {
                         myGiftsTransition = .immediate
                         
-                        self.scrollContentView.addSubview(myGiftsView)
+                        self.contentContainer.addSubview(myGiftsView)
                         
                         if !transition.animation.isImmediate {
                             transition.animateAlpha(view: myGiftsView, from: 0.0, to: 1.0)
@@ -2779,7 +2789,7 @@ private final class GiftAuctionBidScreenComponent: Component {
                 let myPeerTitleFrame = CGRect(origin: CGPoint(x: sideInset, y: contentHeight), size: myPeerTitleSize)
                 if let myPeerTitleView = myPeerTitle.view {
                     if myPeerTitleView.superview == nil {
-                        self.scrollContentView.addSubview(myPeerTitleView)
+                        self.contentContainer.addSubview(myPeerTitleView)
                     }
                     myPeerTitleView.frame = myPeerTitleFrame
                 }
@@ -2795,7 +2805,7 @@ private final class GiftAuctionBidScreenComponent: Component {
                 let myPeerItemFrame = CGRect(origin: CGPoint(x: sideInset, y: contentHeight), size: myPeerItemSize)
                 if let myPeerItemView = myPeerItem.view {
                     if myPeerItemView.superview == nil {
-                        self.scrollContentView.addSubview(myPeerItemView)
+                        self.contentContainer.addSubview(myPeerItemView)
                     }
                     myPeerItemView.frame = myPeerItemFrame
                 }
@@ -2833,7 +2843,7 @@ private final class GiftAuctionBidScreenComponent: Component {
                 let topPeersTitleFrame = CGRect(origin: CGPoint(x: sideInset, y: contentHeight), size: topPeersTitleSize)
                 if let topPeersTitleView = topPeersTitle.view {
                     if topPeersTitleView.superview == nil {
-                        self.scrollContentView.addSubview(topPeersTitleView)
+                        self.contentContainer.addSubview(topPeersTitleView)
                     }
                     topPeersTitleView.frame = topPeersTitleFrame
                 }
@@ -2861,7 +2871,7 @@ private final class GiftAuctionBidScreenComponent: Component {
                     let topPeerItemFrame = CGRect(origin: CGPoint(x: sideInset, y: contentHeight), size: topPeerItemSize)
                     if let topPeerItemView = topPeerItem.view {
                         if topPeerItemView.superview == nil {
-                            self.scrollContentView.addSubview(topPeerItemView)
+                            self.contentContainer.addSubview(topPeerItemView)
                             transition.animateAlpha(view: topPeerItemView, from: 0.0, to: 1.0)
                         }
                         topPeerItemView.frame = topPeerItemFrame
@@ -3003,6 +3013,7 @@ private final class GiftAuctionBidScreenComponent: Component {
             self.itemLayout = ItemLayout(containerSize: availableSize, containerInset: containerInset, containerCornerRadius: environment.deviceMetrics.screenCornerRadius, bottomInset: environment.safeInsets.bottom, topInset: topInset)
             
             transition.setFrame(view: self.scrollContentView, frame: CGRect(origin: CGPoint(x: 0.0, y: topInset + containerInset), size: CGSize(width: availableSize.width, height: contentHeight)))
+            transition.setFrame(view: self.contentContainer, frame: CGRect(origin: CGPoint(), size: CGSize(width: availableSize.width, height: contentHeight)))
             
             transition.setPosition(layer: self.backgroundLayer, position: CGPoint(x: availableSize.width / 2.0, y: availableSize.height / 2.0))
             transition.setBounds(layer: self.backgroundLayer, bounds: CGRect(origin: CGPoint(), size: CGSize(width: fillingSize, height: availableSize.height)))

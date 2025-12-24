@@ -88,6 +88,10 @@ class EnergyUsageBatteryLevelItemNode: ListViewItemNode {
     private let batteryBackgroundNode: ASImageNode
     private let batteryForegroundNode: ASImageNode
     
+    // Lens Container Structure
+    private let contentContainerNode: ASDisplayNode
+
+    
     private var item: EnergyUsageBatteryLevelItem?
     private var layoutParams: ListViewItemLayoutParams?
     
@@ -112,13 +116,20 @@ class EnergyUsageBatteryLevelItemNode: ListViewItemNode {
         self.batteryBackgroundNode = ASImageNode()
         self.batteryForegroundNode = ASImageNode()
         
+        self.contentContainerNode = ASDisplayNode()
+        self.contentContainerNode.isLayerBacked = false // Container must be view-backed for lens target
+        
         super.init(layerBacked: false, dynamicBounce: false)
         
-        self.addSubnode(self.leftTextNode)
-        self.addSubnode(self.rightTextNode)
-        self.addSubnode(self.centerTextNode)
-        self.addSubnode(self.batteryBackgroundNode)
-        self.addSubnode(self.batteryForegroundNode)
+        // Add content elements to contentContainerNode
+        self.contentContainerNode.addSubnode(self.leftTextNode)
+        self.contentContainerNode.addSubnode(self.rightTextNode)
+        self.contentContainerNode.addSubnode(self.centerTextNode)
+        self.contentContainerNode.addSubnode(self.batteryBackgroundNode)
+        self.contentContainerNode.addSubnode(self.batteryForegroundNode)
+        
+        // Add container to self
+        self.addSubnode(self.contentContainerNode)
     }
         
     func asyncLayout() -> (_ item: EnergyUsageBatteryLevelItem, _ params: ListViewItemLayoutParams, _ neighbors: ItemListNeighbors) -> (ListViewItemNodeLayout, () -> Void) {
@@ -148,17 +159,21 @@ class EnergyUsageBatteryLevelItemNode: ListViewItemNode {
                     strongSelf.topStripeNode.backgroundColor = item.theme.list.itemBlocksSeparatorColor
                     strongSelf.bottomStripeNode.backgroundColor = item.theme.list.itemBlocksSeparatorColor
                     
+                    if strongSelf.contentContainerNode.supernode == nil {
+                         strongSelf.insertSubnode(strongSelf.contentContainerNode, at: 0)
+                    }
+                    
                     if strongSelf.backgroundNode.supernode == nil {
-                        strongSelf.insertSubnode(strongSelf.backgroundNode, at: 0)
+                        strongSelf.contentContainerNode.insertSubnode(strongSelf.backgroundNode, at: 0)
                     }
                     if strongSelf.topStripeNode.supernode == nil {
-                        strongSelf.insertSubnode(strongSelf.topStripeNode, at: 1)
+                        strongSelf.contentContainerNode.insertSubnode(strongSelf.topStripeNode, at: 1)
                     }
                     if strongSelf.bottomStripeNode.supernode == nil {
-                        strongSelf.insertSubnode(strongSelf.bottomStripeNode, at: 2)
+                        strongSelf.contentContainerNode.insertSubnode(strongSelf.bottomStripeNode, at: 2)
                     }
                     if strongSelf.maskNode.supernode == nil {
-                        strongSelf.insertSubnode(strongSelf.maskNode, at: 3)
+                        strongSelf.contentContainerNode.insertSubnode(strongSelf.maskNode, at: 3)
                     }
                     
                     let hasCorners = itemListHasRoundedBlockLayout(params)
@@ -186,6 +201,8 @@ class EnergyUsageBatteryLevelItemNode: ListViewItemNode {
                     }
                     
                     strongSelf.maskNode.image = hasCorners ? PresentationResourcesItemList.cornersImage(item.theme, top: hasTopCorners, bottom: hasBottomCorners, glass: item.systemStyle == .glass) : nil
+                    
+                    strongSelf.contentContainerNode.frame = CGRect(origin: .zero, size: layoutSize) // Container fills the node
                     
                     strongSelf.backgroundNode.frame = CGRect(origin: CGPoint(x: 0.0, y: -min(insets.top, separatorHeight)), size: CGSize(width: params.width, height: contentSize.height + min(insets.top, separatorHeight) + min(insets.bottom, separatorHeight)))
                     strongSelf.maskNode.frame = strongSelf.backgroundNode.frame.insetBy(dx: params.leftInset, dy: 0.0)
@@ -300,9 +317,15 @@ class EnergyUsageBatteryLevelItemNode: ListViewItemNode {
                     )
                     if let sliderView = strongSelf.slider.view {
                         if sliderView.superview == nil {
-                            strongSelf.view.addSubview(sliderView)
+                            strongSelf.contentContainerNode.view.addSubview(sliderView)
                         }
                         sliderView.frame = CGRect(origin: CGPoint(x: floorToScreenPixels((params.width - sliderSize.width) / 2.0), y: 36.0 + verticalInset), size: sliderSize)
+                        
+                        // Configure Lens
+                        if let componentView = sliderView as? SliderComponent.View, let liquidSlider = componentView.liquidSliderView {
+                            liquidSlider.thumbContainer = strongSelf.view
+                            liquidSlider.targetView = strongSelf.contentContainerNode.view
+                        }
                     }
                 }
             })

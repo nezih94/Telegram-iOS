@@ -42,4 +42,10 @@ open class ChatInputPanelNode: ASDisplayNode {
     open func canHandleTransition(from prevInputPanelNode: ChatInputPanelNode?) -> Bool {
         return false
     }
+    
+    open func updateLegacyLiquidGlassFps(fps: Int) {
+    }
+    
+    open func pauseLegacyLiquidGlassDisplay() {
+    }
 }

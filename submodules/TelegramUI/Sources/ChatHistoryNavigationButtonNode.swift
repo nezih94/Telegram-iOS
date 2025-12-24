@@ -22,6 +22,7 @@ class ChatHistoryNavigationButtonNode: ContextControllerSourceNode {
     let containerNode: ContextExtractedContentContainingNode
     let buttonNode: HighlightTrackingButtonNode
     private let backgroundView: GlassBackgroundView
+    private var legacyBackgroundView: LegacyLiquidGlassView?
     let imageView: GlassBackgroundView.ContentImageView
     private let badgeBackgroundView: GlassBackgroundView
     private let badgeTextNode: ImmediateAnimatedCountLabelNode
@@ -43,6 +44,15 @@ class ChatHistoryNavigationButtonNode: ContextControllerSourceNode {
             if self.badge != oldValue {
                 self.layoutBadge()
             }
+        }
+    }
+    
+    var targetView: UIView? {
+        get {
+            return self.legacyBackgroundView?.targetView
+        }
+        set {
+            self.legacyBackgroundView?.targetView = newValue
         }
     }
     
@@ -97,7 +107,23 @@ class ChatHistoryNavigationButtonNode: ContextControllerSourceNode {
         self.backgroundView.update(size: size, cornerRadius: size.height * 0.5, isDark: theme.overallDarkAppearance, tintColor: .init(kind: .panel, color: theme.chat.inputPanel.inputBackgroundColor.withMultipliedAlpha(0.7)), transition: .immediate)
         self.imageView.tintColor = theme.chat.inputPanel.panelControlColor
 
-        self.backgroundView.contentView.addSubview(self.imageView)
+        if #available(iOS 26.0, *) {
+            self.backgroundView.contentView.addSubview(self.imageView)
+        } else {
+             self.backgroundView.removeFromSuperview() // Remove glass view if not needed
+             let legacyView = LegacyLiquidGlassView()
+             legacyView.cornerRadius = size.height * 0.5
+             legacyView.refractionHeight = 10
+             legacyView.refractionAmount = -18
+             legacyView.blurIntensity = 0.06
+             legacyView.tintOpacity = 0.55
+             legacyView.useSharedCache = true
+             legacyView.resumeDisplay()
+             self.legacyBackgroundView = legacyView
+             self.buttonNode.view.addSubview(legacyView)
+             legacyView.frame = CGRect(origin: CGPoint(), size: size)
+             legacyView.addSubview(self.imageView)
+        }
         self.imageView.frame = CGRect(origin: CGPoint(), size: size)
         
         self.buttonNode.view.addSubview(self.badgeBackgroundView)
@@ -110,7 +136,12 @@ class ChatHistoryNavigationButtonNode: ContextControllerSourceNode {
         if self.theme !== theme {
             self.theme = theme
 
-            self.backgroundView.update(size: self.backgroundView.bounds.size, cornerRadius: self.backgroundView.bounds.size.height * 0.5, isDark: theme.overallDarkAppearance, tintColor: .init(kind: .panel, color: theme.chat.inputPanel.inputBackgroundColor.withMultipliedAlpha(0.7)), transition: .immediate)
+            if let legacyBackgroundView = self.legacyBackgroundView {
+                // Legacy view updates
+                 legacyBackgroundView.cornerRadius = self.backgroundView.bounds.size.height * 0.5
+            } else {
+                self.backgroundView.update(size: self.backgroundView.bounds.size, cornerRadius: self.backgroundView.bounds.size.height * 0.5, isDark: theme.overallDarkAppearance, tintColor: .init(kind: .panel, color: theme.chat.inputPanel.inputBackgroundColor.withMultipliedAlpha(0.7)), transition: .immediate)
+            }
             self.imageView.tintColor = theme.chat.inputPanel.panelControlColor
             
             switch self.type {
@@ -206,5 +237,13 @@ class ChatHistoryNavigationButtonNode: ContextControllerSourceNode {
             }
             self.badgeBackgroundView.alpha = 0.0
         }
+    }
+    
+    func updateLegacyLiquidGlassFps(fps: Int) {
+        self.legacyBackgroundView?.resumeDisplay(fps: fps)
+    }
+    
+    func pauseLegacyLiquidGlassDisplay() {
+        self.legacyBackgroundView?.pauseDisplay()
     }
 }

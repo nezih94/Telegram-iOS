@@ -54,9 +54,14 @@ final class TabBarControllerNode: ASDisplayNode {
     private let itemSelected: (Int, Bool, [ASDisplayNode]) -> Void
     private let contextAction: (Int, ContextExtractedContentContainingView, ContextGesture) -> Void
     
+    private var legacyTabBarBackgroundView: LegacyLiquidGlassView?
     private let tabBarView = ComponentView<Empty>()
+    private let tabBarContainerNode = ASDisplayNode()
     
     private let disabledOverlayNode: ASDisplayNode
+    
+    private var trackingTimer: CADisplayLink?
+    private var transitionEndTime: CFTimeInterval = 0.0
     private var toolbarNode: ToolbarNode?
     private let toolbarActionSelected: (ToolbarActionOption) -> Void
     private let disabledPressed: () -> Void
@@ -69,6 +74,7 @@ final class TabBarControllerNode: ASDisplayNode {
     private var layoutResult: LayoutResult?
     private var isUpdateRequested: Bool = false
     private var isChangingSelectedIndex: Bool = false
+    private var isTabBarInteracting: Bool = false
     
     func setCurrentControllerNode(_ node: ASDisplayNode?) -> () -> Void {
         guard node !== self.currentControllerNode else {
@@ -83,8 +89,12 @@ final class TabBarControllerNode: ASDisplayNode {
             } else {
                 self.insertSubnode(currentControllerNode, at: 0)
             }
-            if let tabBarView = self.tabBarView.view {
-                self.view.bringSubviewToFront(tabBarView)
+            // Ensure tabBarContainerNode is always on top of currentControllerNode
+            self.insertSubnode(self.tabBarContainerNode, aboveSubnode: currentControllerNode)
+            
+            if let legacyTabBarBackgroundView = self.legacyTabBarBackgroundView {
+                self.transitionEndTime = CACurrentMediaTime() + 0.5
+                legacyTabBarBackgroundView.resumeDisplay(fps: 60)
             }
         }
         
@@ -125,14 +135,42 @@ final class TabBarControllerNode: ASDisplayNode {
         
         self.backgroundColor = theme.list.plainBackgroundColor
         
+        self.addSubnode(self.tabBarContainerNode)
+        self.tabBarContainerNode.addSubnode(self.disabledOverlayNode)
+        
         //self.addSubnode(self.tabBarNode)
         //self.addSubnode(self.disabledOverlayNode)
+        
+        if #available(iOS 26.0, *) {
+            self.legacyTabBarBackgroundView = nil
+        } else {
+            self.legacyTabBarBackgroundView = LegacyLiquidGlassView()
+        }
     }
     
     override func didLoad() {
         super.didLoad()
         
         self.disabledOverlayNode.view.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(self.disabledTapGesture(_:))))
+        
+        self.trackingTimer = CADisplayLink(target: self, selector: #selector(self.trackingTick))
+        self.trackingTimer?.add(to: .main, forMode: .common)
+    }
+    
+    deinit {
+        self.trackingTimer?.invalidate()
+    }
+    
+    @objc private func trackingTick() {
+        if RunLoop.current.currentMode == .tracking {
+            if let legacyTabBarBackgroundView = self.legacyTabBarBackgroundView{
+                legacyTabBarBackgroundView.resumeDisplay()
+            }
+        } else {
+            if let legacyTabBarBackgroundView = self.legacyTabBarBackgroundView, CACurrentMediaTime() > self.transitionEndTime {
+                legacyTabBarBackgroundView.pauseDisplay()
+            }
+        }
     }
     
     @objc private func disabledTapGesture(_ recognizer: UITapGestureRecognizer) {
@@ -231,7 +269,18 @@ final class TabBarControllerNode: ASDisplayNode {
                     )
                 },
                 selectedId: selectedId,
-                isTablet: params.layout.metrics.isTablet
+                isTablet: params.layout.metrics.isTablet,
+                lensContainer: self.view.superview,
+                targetView: self.tabBarContainerNode.view,
+                onInteractionChanged: { [weak self] interacting in
+                    guard let self else {
+                        return
+                    }
+                    if self.isTabBarInteracting != interacting {
+                        self.isTabBarInteracting = interacting
+                        self.requestUpdate()
+                    }
+                }
             )),
             environment: {},
             containerSize: CGSize(width: params.layout.size.width - sideInset * 2.0, height: 100.0)
@@ -240,13 +289,38 @@ final class TabBarControllerNode: ASDisplayNode {
         
         if let tabBarComponentView = self.tabBarView.view {
             if tabBarComponentView.superview == nil {
-                self.view.addSubview(tabBarComponentView)
+                if let legacyTabBarBackgroundView = self.legacyTabBarBackgroundView {
+                    self.tabBarContainerNode.view.addSubview(legacyTabBarBackgroundView)
+                }
+                self.tabBarContainerNode.view.addSubview(tabBarComponentView)
             }
-            transition.updateFrame(view: tabBarComponentView, frame: tabBarFrame)
+            
+            // Layout container node
+            transition.updateFrame(node: self.tabBarContainerNode, frame: tabBarFrame)
+            
+            if let legacyTabBarBackgroundView = self.legacyTabBarBackgroundView {
+                // Background fills the container
+                legacyTabBarBackgroundView.bounds = CGRect(origin: .zero, size: tabBarFrame.size)
+                legacyTabBarBackgroundView.center = CGPoint(x: tabBarFrame.width / 2.0, y: tabBarFrame.height / 2.0)
+                
+                if legacyTabBarBackgroundView.targetView !== self.currentControllerNode?.view {
+                    legacyTabBarBackgroundView.targetView = self.currentControllerNode?.view
+                }
+                legacyTabBarBackgroundView.tintOpacity = 0.68
+                legacyTabBarBackgroundView.blurIntensity = 0.1
+
+                // Apply interaction scaling (1.05x) to the background view only
+                let targetScale: CGFloat = self.isTabBarInteracting ? 1.05 : 1.0
+                let backgroundTransition: ComponentTransition = .spring(duration: 0.4)
+                backgroundTransition.setScale(view: legacyTabBarBackgroundView, scale: targetScale)
+            }
+        
+            // Tab bar items fill the container
+            transition.updateFrame(view: tabBarComponentView, frame: CGRect(origin: .zero, size: tabBarFrame.size))
             transition.updateAlpha(layer: tabBarComponentView.layer, alpha: params.toolbar == nil ? 1.0 : 0.0)
         }
         
-        transition.updateFrame(node: self.disabledOverlayNode, frame: tabBarFrame)
+        transition.updateFrame(node: self.disabledOverlayNode, frame: CGRect(origin: .zero, size: tabBarFrame.size))
         
         let toolbarHeight = 50.0 + params.layout.insets(options: options).bottom
         let toolbarFrame = CGRect(origin: CGPoint(x: 0.0, y: params.layout.size.height - toolbarHeight), size: CGSize(width: params.layout.size.width, height: toolbarHeight))
@@ -310,5 +384,20 @@ final class TabBarControllerNode: ASDisplayNode {
         self.selectedIndex = index
         self.isChangingSelectedIndex = true
         self.requestUpdate()
+    }
+}
+
+final class TabBarContainerNode: ASDisplayNode {
+    let contentNode: TabBarControllerNode
+    
+    init(contentNode: TabBarControllerNode) {
+        self.contentNode = contentNode
+        super.init()
+        self.addSubnode(contentNode)
+    }
+    
+    override func layout() {
+        super.layout()
+        self.contentNode.frame = self.bounds
     }
 }

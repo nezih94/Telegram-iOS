@@ -131,10 +131,15 @@ public final class ListItemSliderSelectorComponent: Component {
         
         public var customUpdateIsHighlighted: ((Bool) -> Void)?
         public var enumerateSiblings: (((UIView) -> Void) -> Void)?
+        
+        private let contentContainer = UIView()
+        
         public private(set) var separatorInset: CGFloat = 0.0
         
         override public init(frame: CGRect) {
             super.init(frame: frame)
+            
+            self.addSubview(self.contentContainer)
         }
         
         required public init?(coder: NSCoder) {
@@ -198,7 +203,7 @@ public final class ListItemSliderSelectorComponent: Component {
                     }
                     if let titleView = title.view {
                         if titleView.superview == nil {
-                            self.addSubview(titleView)
+                            self.contentContainer.addSubview(titleView)
                         }
                         titleView.bounds = CGRect(origin: CGPoint(), size: titleFrame.size)
                         titleTransition.setPosition(view: titleView, position: titleFrame.center)
@@ -233,7 +238,7 @@ public final class ListItemSliderSelectorComponent: Component {
                     }
                     if let titleView = title.view {
                         if titleView.superview == nil {
-                            self.addSubview(titleView)
+                            self.contentContainer.addSubview(titleView)
                         }
                         titleView.bounds = CGRect(origin: CGPoint(), size: titleFrame.size)
                         titleTransition.setPosition(view: titleView, position: titleFrame.center)
@@ -309,7 +314,7 @@ public final class ListItemSliderSelectorComponent: Component {
                 let mainTitleFrame = CGRect(origin: CGPoint(x: floor((availableSize.width - mainTitleContentWidth) * 0.5), y: 10.0), size: mainTitleSize)
                 if let mainTitleView = mainTitle.view {
                     if mainTitleView.superview == nil {
-                        self.addSubview(mainTitleView)
+                        self.contentContainer.addSubview(mainTitleView)
                     }
                     mainTitleView.bounds = CGRect(origin: CGPoint(), size: mainTitleFrame.size)
                     mainTitleTransition.setPosition(view: mainTitleView, position: mainTitleFrame.center)
@@ -319,7 +324,7 @@ public final class ListItemSliderSelectorComponent: Component {
                     let secondaryTitleFrame = CGRect(origin: CGPoint(x: mainTitleFrame.maxX + secondaryTitleSpacing, y: mainTitleFrame.minY + floorToScreenPixels((mainTitleFrame.height - secondaryTitleSize.height) * 0.5)), size: secondaryTitleSize)
                     if let secondaryTitleComponentView = secondaryTitleView.view {
                         if secondaryTitleComponentView.superview == nil {
-                            self.addSubview(secondaryTitleComponentView)
+                            self.contentContainer.addSubview(secondaryTitleComponentView)
                         }
                         secondaryTitleComponentView.bounds = CGRect(origin: CGPoint(), size: secondaryTitleFrame.size)
                         mainTitleTransition.setPosition(view: secondaryTitleComponentView, position: secondaryTitleFrame.center)
@@ -389,10 +394,18 @@ public final class ListItemSliderSelectorComponent: Component {
             let sliderFrame = CGRect(origin: CGPoint(x: sideInset, y: 36.0), size: sliderSize)
             if let sliderView = self.slider.view {
                 if sliderView.superview == nil {
-                    self.addSubview(sliderView)
+                    self.contentContainer.addSubview(sliderView)
                 }
+                
+                if let sliderButtonView = sliderView as? SliderComponent.View, let liquidSlider = sliderButtonView.liquidSliderView {
+                    liquidSlider.thumbContainer = self
+                    liquidSlider.targetView = self.contentContainer
+                }
+                
                 transition.setFrame(view: sliderView, frame: sliderFrame)
             }
+            
+            transition.setFrame(view: self.contentContainer, frame: CGRect(origin: CGPoint(), size: CGSize(width: availableSize.width, height: 88.0)))
             
             self.separatorInset = 16.0
             

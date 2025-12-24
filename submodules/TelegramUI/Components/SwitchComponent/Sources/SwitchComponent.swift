@@ -33,12 +33,16 @@ public final class SwitchComponent: Component {
     }
     
     public final class View: UIView {
-        private let switchView: UISwitch
+        private let switchView: UIControl
     
         private var component: SwitchComponent?
         
         override init(frame: CGRect) {
-            self.switchView = UISwitch()
+            if #available(iOS 26.0, *) {
+                self.switchView = UISwitch()
+            } else {
+                self.switchView = LiquidSwitchView()
+            }
             
             super.init(frame: frame)
             
@@ -52,19 +56,44 @@ public final class SwitchComponent: Component {
         }
         
         @objc func valueChanged(_ sender: Any) {
-            self.component?.valueUpdated(self.switchView.isOn)
+            if let view = self.switchView as? UISwitch {
+                self.component?.valueUpdated(view.isOn)
+            } else if let view = self.switchView as? LiquidSwitchView {
+                self.component?.valueUpdated(view.isOn)
+            }
         }
         
         func update(component: SwitchComponent, availableSize: CGSize, state: EmptyComponentState, environment: Environment<EnvironmentType>, transition: ComponentTransition) -> CGSize {
             self.component = component
-          
-            self.switchView.tintColor = component.tintColor
-            self.switchView.setOn(component.value, animated: !transition.animation.isImmediate)
             
-            self.switchView.sizeToFit()
-            self.switchView.frame = CGRect(origin: .zero, size: self.switchView.frame.size)
-                        
-            return self.switchView.frame.size
+            if let view = self.switchView as? UISwitch {
+                view.tintColor = component.tintColor
+                view.setOn(component.value, animated: !transition.animation.isImmediate)
+                view.sizeToFit()
+            } else if let view = self.switchView as? LiquidSwitchView {
+                if let color = component.tintColor {
+                    view.onTintColor = color // Component tint usually means 'on' color for switch
+                    view.offTintColor = color.withAlphaComponent(0.5) // Approximate legacy behavior or keep default
+                }
+                view.setOn(component.value, animated: !transition.animation.isImmediate)
+                // LiquidSwitchView has intrinsic content size logic, usually fixed
+            }
+            
+            // Layout (Center or Fill?)
+            // UISwitch sizeToFit logic was:
+            // self.switchView.sizeToFit()
+            // self.switchView.frame = CGRect(origin: .zero, size: self.switchView.frame.size)
+            // return self.switchView.frame.size
+            
+            let size: CGSize
+            if let view = self.switchView as? UISwitch {
+                size = view.frame.size // set by sizeToFit
+            } else {
+                 size = CGSize(width: 70, height: 29) // Liquid size
+            }
+            self.switchView.frame = CGRect(origin: .zero, size: size)
+            
+            return size
         }
     }
 

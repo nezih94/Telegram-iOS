@@ -49,7 +49,7 @@ open class TabBarControllerImpl: ViewController, TabBarController {
     
     private var tabBarControllerNode: TabBarControllerNode {
         get {
-            return super.displayNode as! TabBarControllerNode
+            return (super.displayNode as! TabBarContainerNode).contentNode
         }
     }
     
@@ -152,7 +152,7 @@ open class TabBarControllerImpl: ViewController, TabBarController {
     }
     
     override open func loadDisplayNode() {
-        self.displayNode = TabBarControllerNode(theme: self.theme, itemSelected: { [weak self] index, longTap, itemNodes in
+        let contentNode = TabBarControllerNode(theme: self.theme, itemSelected: { [weak self] index, longTap, itemNodes in
             if let strongSelf = self {
                 if longTap, let controller = strongSelf.controllers[index] as? TabBarContainedController {
                     controller.presentTabBarPreviewingController(sourceNodes: itemNodes)
@@ -237,9 +237,13 @@ open class TabBarControllerImpl: ViewController, TabBarController {
             self?.currentController?.tabBarDisabledAction()
         })
         
+        self.displayNode = TabBarContainerNode(contentNode: contentNode)
+        
         self.updateSelectedIndex()
         self.displayNodeDidLoad()
     }
+        
+
     
     public func updateBackgroundAlpha(_ alpha: CGFloat, transition: ContainedViewLayoutTransition) {
     }

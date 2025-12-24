@@ -778,6 +778,10 @@ public final class ListActionItemComponent: Component {
                             switchView.sizeToFit()
                         }
                         switchSize = switchView.bounds.size
+                    } else if let switchView = switchNode.view as? LiquidSwitchView {
+                        switchView.thumbContainer = self
+                        switchView.targetView = self.container
+                        switchSize = switchView.intrinsicContentSize
                     }
                     let switchFrame = CGRect(origin: CGPoint(x: availableSize.width - 16.0 - switchSize.width, y: floor((min(60.0, contentHeight) - switchSize.height) * 0.5)), size: switchSize)
                     switchTransition.setFrame(view: switchNode.view, frame: switchFrame)
@@ -820,7 +824,6 @@ public final class ListActionItemComponent: Component {
                         switchNode.positiveContentColor = component.theme.list.itemSwitchColors.positiveColor
                         switchNode.negativeContentColor = component.theme.list.itemSwitchColors.negativeColor
                     }
-                    
                     var switchSize = CGSize(width: 51.0, height: 31.0)
                     if let switchView = switchNode.view as? UISwitch {
                         if switchNode.bounds.size.width.isZero {

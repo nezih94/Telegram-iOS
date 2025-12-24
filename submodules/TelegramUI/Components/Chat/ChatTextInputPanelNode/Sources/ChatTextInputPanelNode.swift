@@ -297,6 +297,23 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
     private var validLayout: (CGFloat, CGFloat, CGFloat, CGFloat, UIEdgeInsets, CGFloat, CGFloat, LayoutMetrics, Bool, Bool)?
     private var leftMenuInset: CGFloat = 0.0
     private var rightSlowModeInset: CGFloat = 0.0
+    
+    private var textInputLegacyBackgroundView: LegacyLiquidGlassView?
+    private var menuButtonLegacyBackgroundView: LegacyLiquidGlassView?
+    private var attachmentButtonLegacyBackgroundView: LegacyLiquidGlassView?
+    
+    public weak var contentContainerView: UIView? {
+        didSet {
+            if #available(iOS 26.0, *) {
+            } else {
+                self.textInputLegacyBackgroundView?.targetView = self.contentContainerView
+                self.menuButtonLegacyBackgroundView?.targetView = self.contentContainerView
+                self.attachmentButtonLegacyBackgroundView?.targetView = self.contentContainerView
+                self.sendActionButtons.micButtonLegacyBackgroundView?.targetView = self.contentContainerView
+                self.mediaActionButtons.micButtonLegacyBackgroundView?.targetView = self.contentContainerView
+            }
+        }
+    }
     private var currentTextInputBackgroundWidthOffset: CGFloat = 0.0
     
     private var enableBounceAnimations: Bool = false
@@ -627,9 +644,22 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         }
         self.inputMenu = TextInputMenu(hasSpoilers: hasSpoilers, hasQuotes: hasQuotes)
         
+        
         self.glassBackgroundContainer = GlassBackgroundContainerView()
         
         self.textInputContainerBackgroundView = GlassBackgroundView(frame: CGRect())
+        if #available(iOS 26.0, *) {
+        } else {
+             let legacyView = LegacyLiquidGlassView()
+             legacyView.cornerRadius = 17.5
+             legacyView.refractionHeight = 10
+             legacyView.refractionAmount = -18
+             legacyView.blurIntensity = 0.06
+             legacyView.tintOpacity = 0.55
+             legacyView.useSharedCache = true
+             legacyView.resumeDisplay()
+             self.textInputLegacyBackgroundView = legacyView
+        }
         
         self.accessoryPanelContainer = UIView()
         self.accessoryPanelContainer.clipsToBounds = true
@@ -659,10 +689,23 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
 
         self.menuButton = HighlightTrackingButtonNode()
         self.menuButton.clipsToBounds = true
-        self.menuButton.cornerRadius = 16.0
+        self.menuButton.cornerRadius = 20.0
         self.menuButton.accessibilityLabel = presentationInterfaceState.strings.Conversation_InputMenu
         self.menuButtonBackgroundView = GlassBackgroundView()
         self.menuButtonBackgroundView.isUserInteractionEnabled = false
+        if #available(iOS 26.0, *) {
+        } else {
+             let legacyView = LegacyLiquidGlassView()
+             legacyView.cornerRadius = 20.0
+             legacyView.refractionHeight = 10
+             legacyView.refractionAmount = -18
+             legacyView.blurIntensity = 0.06
+             legacyView.tintOpacity = 0.55
+             legacyView.useSharedCache = true
+             legacyView.isUserInteractionEnabled = false
+             legacyView.resumeDisplay()
+             self.menuButtonLegacyBackgroundView = legacyView
+        }
         self.menuButtonClippingNode = ASDisplayNode()
         self.menuButtonClippingNode.clipsToBounds = true
         self.menuButtonClippingNode.isUserInteractionEnabled = false
@@ -689,11 +732,26 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         self.attachmentButton.isAccessibilityElement = true
         
         self.attachmentButtonBackground = GlassBackgroundView(frame: CGRect())
-        self.attachmentButtonBackground.contentView.addSubview(self.attachmentButton)
         
         self.attachmentButtonIcon = GlassBackgroundView.ContentImageView()
         self.attachmentButtonIcon.isUserInteractionEnabled = false
-        self.attachmentButtonBackground.contentView.addSubview(self.attachmentButtonIcon)
+        
+        if #available(iOS 26.0, *) {
+            self.attachmentButtonBackground.contentView.addSubview(self.attachmentButton)
+            self.attachmentButtonBackground.contentView.addSubview(self.attachmentButtonIcon)
+        } else {
+             let legacyView = LegacyLiquidGlassView()
+             legacyView.cornerRadius = 50
+             legacyView.refractionHeight = 10
+             legacyView.refractionAmount = -18
+             legacyView.blurIntensity = 0.06
+             legacyView.tintOpacity = 0.55
+             legacyView.useSharedCache = true
+             legacyView.resumeDisplay()
+             self.attachmentButtonLegacyBackgroundView = legacyView
+             legacyView.addSubview(self.attachmentButton)
+             legacyView.addSubview(self.attachmentButtonIcon)
+        }
         
         self.attachmentButtonDisabledNode = HighlightableButtonNode()
         self.searchLayoutClearButton = HighlightTrackingButton()
@@ -701,6 +759,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         
         self.sendActionButtons = ChatTextInputActionButtonsNode(context: context, presentationInterfaceState: presentationInterfaceState, presentationContext: presentationContext, presentController: presentController)
         self.sendActionButtons.micButtonBackgroundView.alpha = 0.0
+        self.sendActionButtons.micButtonLegacyBackgroundView?.alpha = 0.0
         self.sendActionButtons.micButton.alpha = 0.0
         self.sendActionButtons.micButtonTintMaskView.alpha = 0.0
         self.sendActionButtons.expandMediaInputButton.alpha = 0.0
@@ -920,13 +979,25 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         self.searchLayoutClearButtonIcon.alpha = 0.0
         
         self.glassBackgroundContainer.contentView.addSubview(self.textInputBackgroundNode.view)
-        self.glassBackgroundContainer.contentView.addSubview(self.textInputContainerBackgroundView)
         
-        self.textInputContainerBackgroundView.contentView.addSubview(self.accessoryPanelContainer)
-        self.textInputContainerBackgroundView.contentView.addSubview(self.textPlaceholderNode.view)
-        self.textInputContainerBackgroundView.contentView.addSubview(self.textInputNodeClippingContainer.view)
+        let textInputContainerView: UIView
+        if #available(iOS 26.0, *) {
+            self.glassBackgroundContainer.contentView.addSubview(self.textInputContainerBackgroundView)
+            textInputContainerView = self.textInputContainerBackgroundView.contentView
+        } else {
+            self.glassBackgroundContainer.contentView.addSubview(self.textInputLegacyBackgroundView!)
+            textInputContainerView = self.textInputLegacyBackgroundView!
+        }
         
-        self.menuButton.view.addSubview(self.menuButtonBackgroundView)
+        textInputContainerView.addSubview(self.accessoryPanelContainer)
+        textInputContainerView.addSubview(self.textPlaceholderNode.view)
+        textInputContainerView.addSubview(self.textInputNodeClippingContainer.view)
+        
+        if #available(iOS 26.0, *) {
+            self.menuButton.view.addSubview(self.menuButtonBackgroundView)
+        } else {
+            self.menuButton.view.addSubview(self.menuButtonLegacyBackgroundView!)
+        }
         self.menuButton.addSubnode(self.menuButtonClippingNode)
         self.menuButtonClippingNode.addSubnode(self.menuButtonTextNode)
         self.menuButton.addSubnode(self.menuButtonIconNode)
@@ -935,17 +1006,21 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         self.sendAsAvatarReferenceNode.addSubnode(self.sendAsAvatarNode)
         self.sendAsAvatarReferenceNode.view.addSubview(self.sendAsCloseIconView)
         self.sendAsAvatarButtonNode.addSubnode(self.sendAsAvatarContainerNode)
-        self.textInputContainerBackgroundView.contentView.addSubview(self.sendAsAvatarButtonNode.view)
+        textInputContainerView.addSubview(self.sendAsAvatarButtonNode.view)
         
         self.glassBackgroundContainer.contentView.addSubview(self.menuButton.view)
-        self.glassBackgroundContainer.contentView.addSubview(self.attachmentButtonBackground)
+        if #available(iOS 26.0, *) {
+            self.glassBackgroundContainer.contentView.addSubview(self.attachmentButtonBackground)
+        } else {
+            self.glassBackgroundContainer.contentView.addSubview(self.attachmentButtonLegacyBackgroundView!)
+        }
         self.glassBackgroundContainer.contentView.addSubview(self.attachmentButtonDisabledNode.view)
         
         self.glassBackgroundContainer.contentView.addSubview(self.startButton.view)
           
         self.glassBackgroundContainer.contentView.addSubview(self.sendActionButtons.view)
         self.glassBackgroundContainer.contentView.addSubview(self.mediaActionButtons.view)
-        self.textInputContainerBackgroundView.contentView.addSubview(self.counterTextNode.view)
+        textInputContainerView.addSubview(self.counterTextNode.view)
         
         self.glassBackgroundContainer.contentView.addSubview(self.slowModeButton.view)
         
@@ -1357,6 +1432,11 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         transition.updatePosition(layer: menuIconSnapshotView.layer, position: CGPoint(x: menuIconSnapshotView.center.x - menuContentDelta, y: self.menuButton.position.y))
         
         var menuTextSnapshotViewFrame = self.menuButtonTextNode.frame.offsetBy(dx: self.menuButton.frame.minX + 19.0 + menuContentDelta, dy: self.menuButton.frame.minY)
+        if #available(iOS 26.0, *) {
+        } //else if let menuButtonLegacyBackgroundView = self.menuButtonLegacyBackgroundView {
+            // Adjust frame if needed, but menuButtonLegacyBackgroundView is added to self.menuButton.view, so it moves with it.
+            // No action needed here for position, just frame size which is set elsewhere?
+        //}
         menuTextSnapshotViewFrame.origin.y = self.startButton.position.y - menuTextSnapshotViewFrame.height / 2.0
         menuTextSnapshotView.frame = menuTextSnapshotViewFrame
         self.glassBackgroundContainer.contentView.addSubview(menuTextSnapshotView)
@@ -2364,7 +2444,12 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         let menuButtonFrame = CGRect(x: leftInset + 8.0, y: menuButtonOriginY, width: menuButtonExpanded ? menuButtonWidth : menuCollapsedButtonWidth, height: menuButtonHeight)
         transition.updateFrameAsPositionAndBounds(node: self.menuButton, frame: menuButtonFrame)
         transition.updateFrame(view: self.menuButtonBackgroundView, frame: CGRect(origin: CGPoint(), size: menuButtonFrame.size))
-        self.menuButtonBackgroundView.update(size: menuButtonFrame.size, cornerRadius: menuButtonFrame.height * 0.5, isDark: interfaceState.theme.overallDarkAppearance, tintColor: .init(kind: .panel, color: interfaceState.theme.chat.inputPanel.inputBackgroundColor.withMultipliedAlpha(0.7), innerColor: interfaceState.theme.chat.inputPanel.actionControlFillColor), transition: ComponentTransition(transition))
+        if #available(iOS 26.0, *) {
+            self.menuButtonBackgroundView.update(size: menuButtonFrame.size, cornerRadius: menuButtonFrame.height * 0.5, isDark: interfaceState.theme.overallDarkAppearance, tintColor: .init(kind: .panel, color: interfaceState.theme.chat.inputPanel.inputBackgroundColor.withMultipliedAlpha(0.7), innerColor: interfaceState.theme.chat.inputPanel.actionControlFillColor), transition: ComponentTransition(transition))
+        } else if let menuButtonLegacyBackgroundView = self.menuButtonLegacyBackgroundView {
+            transition.updateFrame(view: menuButtonLegacyBackgroundView, frame: CGRect(origin: CGPoint(), size: menuButtonFrame.size))
+            menuButtonLegacyBackgroundView.cornerRadius = menuButtonFrame.height * 0.5
+        }
         transition.updateFrame(node: self.menuButtonClippingNode, frame: CGRect(origin: CGPoint(x: 19.0, y: 0.0), size: CGSize(width: menuButtonWidth - 19.0, height: menuButtonFrame.height)))
         var menuButtonTitleTransition = transition
         if buttonTitleUpdated {
@@ -2881,12 +2966,17 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         let textInputFrame = textInputContainerBackgroundFrame
         
         transition.updateFrame(view: self.accessoryPanelContainer, frame: CGRect(origin: CGPoint(), size: textInputContainerBackgroundFrame.size))
-        transition.updateFrame(view: self.textInputContainerBackgroundView, frame: textInputContainerBackgroundFrame)
+        if #available(iOS 26.0, *) {
+            transition.updateFrame(view: self.textInputContainerBackgroundView, frame: textInputContainerBackgroundFrame)
+            
+            let textInputContainerBackgroundTransition = ComponentTransition(transition)
+            self.textInputContainerBackgroundView.update(size: textInputContainerBackgroundFrame.size, cornerRadius: floor(minimalInputHeight * 0.5), isDark: interfaceState.theme.overallDarkAppearance, tintColor: .init(kind: .panel, color: interfaceState.theme.chat.inputPanel.inputBackgroundColor.withMultipliedAlpha(0.7)), isInteractive: true, transition: textInputContainerBackgroundTransition)
+        } else if let textInputLegacyBackgroundView = self.textInputLegacyBackgroundView {
+             transition.updateFrame(view: textInputLegacyBackgroundView, frame: textInputContainerBackgroundFrame)
+             textInputLegacyBackgroundView.cornerRadius = floor(minimalInputHeight * 0.5)
+        }
         
         self.updateCounterTextNode(backgroundSize: textInputContainerBackgroundFrame.size, transition: transition)
-        
-        let textInputContainerBackgroundTransition = ComponentTransition(transition)
-        self.textInputContainerBackgroundView.update(size: textInputContainerBackgroundFrame.size, cornerRadius: floor(minimalInputHeight * 0.5), isDark: interfaceState.theme.overallDarkAppearance, tintColor: .init(kind: .panel, color: interfaceState.theme.chat.inputPanel.inputBackgroundColor.withMultipliedAlpha(0.7)), isInteractive: true, transition: textInputContainerBackgroundTransition)
         
         transition.updateFrame(layer: self.textInputBackgroundNode.layer, frame: textInputContainerBackgroundFrame)
         transition.updateAlpha(node: self.textInputBackgroundNode, alpha: audioRecordingItemsAlpha)
@@ -3276,17 +3366,33 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         
         let attachmentButtonFrame = CGRect(origin: CGPoint(x: attachmentButtonX, y: textInputFrame.maxY - 40.0), size: CGSize(width: 40.0, height: 40.0))
         attachmentButtonX += 40.0 + 6.0
-        self.attachmentButtonBackground.update(size: attachmentButtonFrame.size, cornerRadius: attachmentButtonFrame.height * 0.5, isDark: interfaceState.theme.overallDarkAppearance, tintColor: .init(kind: .panel, color: interfaceState.theme.chat.inputPanel.inputBackgroundColor.withMultipliedAlpha(0.7)), isInteractive: true, transition: ComponentTransition(transition))
         
-        transition.updateFrame(layer: self.attachmentButtonBackground.layer, frame: attachmentButtonFrame)
-        transition.updateFrame(layer: self.attachmentButton.layer, frame: CGRect(origin: CGPoint(), size: attachmentButtonFrame.size))
-        transition.updateFrame(node: self.attachmentButtonDisabledNode, frame: self.attachmentButtonBackground.frame)
-        
-        if let image = self.attachmentButtonIcon.image {
-            let attachmentButtonIconFrame = CGRect(origin: CGPoint(x: floor((attachmentButtonFrame.width - image.size.width) * 0.5), y: floor((attachmentButtonFrame.height - image.size.height) * 0.5)), size: image.size)
-            let transition = ComponentTransition(transition)
-            transition.setPosition(view: self.attachmentButtonIcon, position: attachmentButtonIconFrame.center)
-            transition.setBounds(view: self.attachmentButtonIcon, bounds: CGRect(origin: CGPoint(), size: attachmentButtonIconFrame.size))
+        if #available(iOS 26.0, *) {
+            self.attachmentButtonBackground.update(size: attachmentButtonFrame.size, cornerRadius: attachmentButtonFrame.height * 0.5, isDark: interfaceState.theme.overallDarkAppearance, tintColor: .init(kind: .panel, color: interfaceState.theme.chat.inputPanel.inputBackgroundColor.withMultipliedAlpha(0.7)), isInteractive: true, transition: ComponentTransition(transition))
+            
+            transition.updateFrame(layer: self.attachmentButtonBackground.layer, frame: attachmentButtonFrame)
+            transition.updateFrame(layer: self.attachmentButton.layer, frame: CGRect(origin: CGPoint(), size: attachmentButtonFrame.size))
+            transition.updateFrame(node: self.attachmentButtonDisabledNode, frame: self.attachmentButtonBackground.frame)
+            
+            if let image = self.attachmentButtonIcon.image {
+                let attachmentButtonIconFrame = CGRect(origin: CGPoint(x: floor((attachmentButtonFrame.width - image.size.width) * 0.5), y: floor((attachmentButtonFrame.height - image.size.height) * 0.5)), size: image.size)
+                let transition = ComponentTransition(transition)
+                transition.setPosition(view: self.attachmentButtonIcon, position: attachmentButtonIconFrame.center)
+                transition.setBounds(view: self.attachmentButtonIcon, bounds: CGRect(origin: CGPoint(), size: attachmentButtonIconFrame.size))
+            }
+        } else if let attachmentButtonLegacyBackgroundView = self.attachmentButtonLegacyBackgroundView {
+             transition.updateFrame(view: attachmentButtonLegacyBackgroundView, frame: attachmentButtonFrame)
+             attachmentButtonLegacyBackgroundView.cornerRadius = attachmentButtonFrame.height * 0.5
+             
+             transition.updateFrame(view: self.attachmentButton, frame: CGRect(origin: CGPoint(), size: attachmentButtonFrame.size))
+             transition.updateFrame(node: self.attachmentButtonDisabledNode, frame: attachmentButtonFrame)
+             
+             if let image = self.attachmentButtonIcon.image {
+                 let attachmentButtonIconFrame = CGRect(origin: CGPoint(x: floor((attachmentButtonFrame.width - image.size.width) * 0.5), y: floor((attachmentButtonFrame.height - image.size.height) * 0.5)), size: image.size)
+                 let transition = ComponentTransition(transition)
+                 transition.setPosition(view: self.attachmentButtonIcon, position: attachmentButtonIconFrame.center)
+                 transition.setBounds(view: self.attachmentButtonIcon, bounds: CGRect(origin: CGPoint(), size: attachmentButtonIconFrame.size))
+             }
         }
         
         if let context = self.context, let interfaceState = self.presentationInterfaceState, let editMessageState = interfaceState.editMessageState, let updatedMediaReference = editMessageState.mediaReference {
@@ -4446,6 +4552,9 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             if !self.mediaActionButtons.micButton.alpha.isZero {
                 alphaTransition.updateAlpha(layer: self.mediaActionButtons.micButton.layer, alpha: 0.0)
                 alphaTransition.updateAlpha(layer: self.mediaActionButtons.micButtonBackgroundView.layer, alpha: 0.0)
+                if let layer = self.mediaActionButtons.micButtonLegacyBackgroundView?.layer {
+                    alphaTransition.updateAlpha(layer: layer, alpha: 0.0)
+                }
                 alphaTransition.updateAlpha(layer: self.mediaActionButtons.micButtonTintMaskView.layer, alpha: 0.0)
             }
         } else {
@@ -4457,8 +4566,14 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             
             if hideMicButtonBackground {
                 alphaTransition.updateAlpha(layer: self.mediaActionButtons.micButtonBackgroundView.layer, alpha: 0.0)
+                if let layer = self.mediaActionButtons.micButtonLegacyBackgroundView?.layer {
+                    alphaTransition.updateAlpha(layer: layer, alpha: 0.0)
+                }
             } else {
                 alphaTransition.updateAlpha(layer: self.mediaActionButtons.micButtonBackgroundView.layer, alpha: 1.0)
+                if let layer = self.mediaActionButtons.micButtonLegacyBackgroundView?.layer {
+                    alphaTransition.updateAlpha(layer: layer, alpha: 1.0)
+                }
             }
         }
         
@@ -5361,6 +5476,9 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
     }
     
     public func frameForAttachmentButton() -> CGRect? {
+        if let attachmentButtonLegacyBackgroundView = self.attachmentButtonLegacyBackgroundView, attachmentButtonLegacyBackgroundView.superview != nil {
+             return attachmentButtonLegacyBackgroundView.frame
+        }
         if !self.attachmentButtonBackground.alpha.isZero {
             return self.attachmentButtonBackground.frame.insetBy(dx: 0.0, dy: -4.0).offsetBy(dx: 0.0, dy: 0.0)
         }
@@ -5474,5 +5592,21 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
     
     public func makeAttachmentMenuTransition(accessoryPanelNode: ASDisplayNode?) -> AttachmentInputPanelTransition {
         return AttachmentInputPanelTransition(inputNode: self, accessoryPanelNode: accessoryPanelNode, menuButtonNode: self.menuButton, menuButtonBackgroundView: self.menuButtonBackgroundView, menuIconNode: self.menuButtonIconNode, menuTextNode: self.menuButtonTextNode, prepareForDismiss: { self.menuButtonIconNode.enqueueState(.app, animated: false) })
+    }
+    
+    public override func updateLegacyLiquidGlassFps(fps: Int) {
+        self.textInputLegacyBackgroundView?.resumeDisplay(fps: fps)
+        self.menuButtonLegacyBackgroundView?.resumeDisplay(fps: fps)
+        self.attachmentButtonLegacyBackgroundView?.resumeDisplay(fps: fps)
+        self.sendActionButtons.updateLegacyLiquidGlassFps(fps: fps)
+        self.mediaActionButtons.updateLegacyLiquidGlassFps(fps: fps)
+    }
+
+    public override func pauseLegacyLiquidGlassDisplay() {
+        self.textInputLegacyBackgroundView?.pauseDisplay()
+        self.menuButtonLegacyBackgroundView?.pauseDisplay()
+        self.attachmentButtonLegacyBackgroundView?.pauseDisplay()
+        self.sendActionButtons.pauseLegacyLiquidGlassDisplay()
+        self.mediaActionButtons.pauseLegacyLiquidGlassDisplay()
     }
 }

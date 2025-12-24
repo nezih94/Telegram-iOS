@@ -1112,6 +1112,62 @@ public class AttachmentController: ViewController, MinimizableController {
                             self.isAnimating = false
                         })
                         sourceGlassView.isHidden = true
+                    } else if let sourceGlassView = findParentLegacyLiquidGlassView(attachmentButton) {
+                        let presentationData = controller.context.sharedContext.currentPresentationData.with { $0 }
+                        let isDark = presentationData.theme.overallDarkAppearance
+                        let tintColor = presentationData.theme.chat.inputPanel.inputBackgroundColor.withMultipliedAlpha(0.7)
+
+                        let containerView = ClipContainerView()
+                        containerView.update(bounds: CGRect(origin: CGPoint(x: 0.0, y: (targetFrame.height - targetFrame.width) * 0.5), size: CGSize(width: targetFrame.width, height: targetFrame.width)), topCornerRadius: targetFrame.width * 0.5, bottomCornerRadius: targetFrame.width * 0.5, boundsTransition: .immediate, cornersTransition: .immediate)
+                        containerView.frame = targetFrame
+                        self.view.addSubview(containerView)
+                        
+                        let localGlassView = GlassBackgroundView()
+                        localGlassView.update(
+                            size: targetFrame.size,
+                            cornerRadius: 0.0,
+                            isDark: isDark,
+                            tintColor: .init(kind: .panel, color: tintColor),
+                            transition: .immediate
+                        )
+                        localGlassView.frame = CGRect(origin: .zero, size: targetFrame.size)
+                        containerView.contentView.addSubview(localGlassView)
+                        
+                        let initialContainerBounds = self.container.bounds
+                        let initialContainerFrame = self.container.frame
+                        let initialBottomClipRadius = self.container.bottomClipNode.cornerRadius
+                        
+                        let clipInnerFrame = self.container.container.view.convert(self.container.container.view.bounds, to: self.container.view)
+                        self.container.bounds = CGRect(origin: .zero, size: self.container.bounds.size)
+                        self.container.frame = CGRect(origin: CGPoint(x: floorToScreenPixels((targetFrame.width - self.container.frame.width) / 2.0), y: -clipInnerFrame.minY), size: self.container.frame.size)
+                        self.container.view.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.2)
+                        self.container.bottomClipNode.cornerRadius = 0.0
+                        containerView.contentView.addSubnode(self.container)
+                                                
+                        let buttonIcon = GlassBackgroundView.ContentImageView()
+                        buttonIcon.image = PresentationResourcesChat.chatInputPanelAttachmentButtonImage(presentationData.theme)
+                        buttonIcon.tintColor = presentationData.theme.chat.inputPanel.panelControlColor
+                        if let image = buttonIcon.image {
+                            buttonIcon.bounds = CGRect(origin: .zero, size: image.size)
+                            buttonIcon.center = CGPoint(x: targetFrame.width * 0.5, y: targetFrame.height * 0.5)
+                            buttonIcon.transform = CGAffineTransformMakeScale(1.0 / sourceButtonScale, 1.0 / sourceButtonScale)
+                        }
+                        localGlassView.contentView.addSubview(buttonIcon)
+                        ComponentTransition(buttonTransition).animateBlur(layer: buttonIcon.layer, fromRadius: 0.0, toRadius: 10.0)
+                        
+                        containerView.update(bounds: CGRect(origin: .zero, size: targetFrame.size), topCornerRadius: 38.0, bottomCornerRadius: layout.deviceMetrics.screenCornerRadius - 2.0, boundsTransition: scaleTransition, cornersTransition: cornersTransition)
+                        scaleTransition.animateBounds(layer: containerView.layer, from: CGRect(origin: .zero, size: CGSize(width: targetFrame.width, height: targetFrame.width)))
+                        scaleTransition.animateTransformScale(view: containerView, from: sourceButtonScale)
+                        positionTransition.animatePosition(layer: containerView.layer, from: sourceButtonFrame.center, to: containerView.center, completion: { _ in
+                            self.container.bottomClipNode.cornerRadius = initialBottomClipRadius
+                            self.container.bounds = initialContainerBounds
+                            self.container.frame = initialContainerFrame
+                            self.wrapperNode.addSubnode(self.container)
+                            containerView.removeFromSuperview()
+                            sourceGlassView.isHidden = false
+                            self.isAnimating = false
+                        })
+                        sourceGlassView.isHidden = true
                     }
                 } else {
                     let targetPosition = self.container.position
@@ -1200,6 +1256,59 @@ public class AttachmentController: ViewController, MinimizableController {
                         localGlassView.contentView.addSubview(buttonIcon)
                         ComponentTransition(buttonTransition).animateBlur(layer: buttonIcon.layer, fromRadius: 10.0, toRadius: 0.0)
                         ComponentTransition(buttonTransition).animateBlur(layer: sourceGlassView.contentView.layer, fromRadius: 10.0, toRadius: 0.0)
+                        
+                        containerView.update(bounds: CGRect(origin: CGPoint(x: 0.0, y: (initialFrame.height - initialFrame.width) * 0.5), size: CGSize(width: initialFrame.width, height: initialFrame.width)), topCornerRadius: initialFrame.width * 0.5, bottomCornerRadius: initialFrame.width * 0.5, boundsTransition: scaleTransition, cornersTransition: cornersTransition)
+                        scaleTransition.updateBounds(layer: containerView.layer, bounds: CGRect(origin: CGPoint(x: 0.0, y: 0.0), size: CGSize(width: initialFrame.width, height: initialFrame.width)))
+                        
+                        scaleTransition.updateTransformScale(layer: containerView.layer, scale: targetButtonScale)
+                        positionTransition.updatePosition(layer: containerView.layer, position: targetButtonFrame.center, completion: { [weak self] _ in
+                            let _ = self?.container.dismiss(transition: .immediate, completion: completion)
+                            self?.isAnimating = false
+                        })
+                        
+                        localGlassView.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.15, delay: 0.2, timingFunction: CAMediaTimingFunctionName.linear.rawValue, removeOnCompletion: false)
+                        scaleTransition.animateTransformScale(view: sourceGlassView, from: 1.0 / targetButtonScale)
+                        
+                        positionTransition.animatePosition(layer: sourceGlassView.layer, from: self.view.convert(initialFrame.center, to: sourceGlassView.superview), to: sourceGlassView.center)
+                    } else if let sourceGlassView = findParentLegacyLiquidGlassView(attachmentButton) {
+                        let presentationData = controller.context.sharedContext.currentPresentationData.with { $0 }
+                        let isDark = presentationData.theme.overallDarkAppearance
+                        let tintColor = presentationData.theme.chat.inputPanel.inputBackgroundColor.withMultipliedAlpha(0.7)
+
+                        let containerView = ClipContainerView()
+                        containerView.frame = initialFrame
+                        containerView.update(bounds: CGRect(origin: .zero, size: initialFrame.size), topCornerRadius: 38.0, bottomCornerRadius: layout.deviceMetrics.screenCornerRadius - 2.0, boundsTransition: .immediate, cornersTransition: .immediate)
+                        self.view.addSubview(containerView)
+                        
+                        let localGlassView = GlassBackgroundView()
+                        localGlassView.update(
+                            size: initialFrame.size,
+                            cornerRadius: 0.0,
+                            isDark: isDark,
+                            tintColor: .init(kind: .panel, color: tintColor),
+                            transition: .immediate
+                        )
+                        localGlassView.frame = CGRect(origin: .zero, size: initialFrame.size)
+                        containerView.contentView.addSubview(localGlassView)
+                        
+                        let clipInnerFrame = self.container.container.view.convert(self.container.container.view.bounds, to: self.container.view)
+                        self.container.bounds = CGRect(origin: .zero, size: self.container.bounds.size)
+                        self.container.frame = CGRect(origin: CGPoint(x: floorToScreenPixels((initialFrame.width - self.container.frame.width) / 2.0), y: -clipInnerFrame.minY), size: self.container.frame.size)
+                        self.container.isUserInteractionEnabled = false
+                        self.container.view.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.12, removeOnCompletion: false)
+                        containerView.contentView.addSubnode(self.container)
+                        
+                        let buttonIcon = GlassBackgroundView.ContentImageView()
+                        buttonIcon.image = PresentationResourcesChat.chatInputPanelAttachmentButtonImage(presentationData.theme)
+                        buttonIcon.tintColor = presentationData.theme.chat.inputPanel.panelControlColor
+                        if let image = buttonIcon.image {
+                            buttonIcon.bounds = CGRect(origin: .zero, size: image.size)
+                            buttonIcon.center = CGPoint(x: initialFrame.width * 0.5, y: initialFrame.height * 0.5)
+                            buttonIcon.transform = CGAffineTransformMakeScale(1.0 / targetButtonScale, 1.0 / targetButtonScale)
+                        }
+                        localGlassView.contentView.addSubview(buttonIcon)
+                        ComponentTransition(buttonTransition).animateBlur(layer: buttonIcon.layer, fromRadius: 10.0, toRadius: 0.0)
+                        ComponentTransition(buttonTransition).animateBlur(layer: sourceGlassView.layer, fromRadius: 10.0, toRadius: 0.0)
                         
                         containerView.update(bounds: CGRect(origin: CGPoint(x: 0.0, y: (initialFrame.height - initialFrame.width) * 0.5), size: CGSize(width: initialFrame.width, height: initialFrame.width)), topCornerRadius: initialFrame.width * 0.5, bottomCornerRadius: initialFrame.width * 0.5, boundsTransition: scaleTransition, cornersTransition: cornersTransition)
                         scaleTransition.updateBounds(layer: containerView.layer, bounds: CGRect(origin: CGPoint(x: 0.0, y: 0.0), size: CGSize(width: initialFrame.width, height: initialFrame.width)))
@@ -1687,6 +1796,15 @@ private func findParentGlassBackgroundView(_ view: UIView) -> GlassBackgroundVie
         return view
     } else if let superview = view.superview {
         return findParentGlassBackgroundView(superview)
+    }
+    return nil
+}
+
+private func findParentLegacyLiquidGlassView(_ view: UIView) -> LegacyLiquidGlassView? {
+    if let view = view as? LegacyLiquidGlassView {
+        return view
+    } else if let superview = view.superview {
+        return findParentLegacyLiquidGlassView(superview)
     }
     return nil
 }

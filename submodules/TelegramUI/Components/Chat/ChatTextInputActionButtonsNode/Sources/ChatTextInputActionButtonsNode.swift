@@ -135,6 +135,7 @@ public final class ChatTextInputActionButtonsNode: ASDisplayNode, ChatSendMessag
     private let strings: PresentationStrings
     
     public let micButtonBackgroundView: GlassBackgroundView
+    public var micButtonLegacyBackgroundView: LegacyLiquidGlassView?
     public let micButtonTintMaskView: UIImageView
     public let micButton: ChatTextInputMediaRecordingButton
     
@@ -187,7 +188,19 @@ public final class ChatTextInputActionButtonsNode: ASDisplayNode, ChatSendMessag
         self.micButtonTintMaskView.tintColor = .black
         self.micButton = ChatTextInputMediaRecordingButton(context: context, theme: theme, pause: true, strings: strings, presentController: presentController)
         self.micButton.animationOutput = self.micButtonTintMaskView
-        self.micButtonBackgroundView.maskContentView.addSubview(self.micButtonTintMaskView)
+        
+        if #available(iOS 26.0, *) {
+            self.micButtonBackgroundView.maskContentView.addSubview(self.micButtonTintMaskView)
+        } else {
+            let legacyView = LegacyLiquidGlassView()
+            legacyView.refractionHeight = 10
+            legacyView.refractionAmount = -18
+            legacyView.blurIntensity = 0.06
+            legacyView.tintOpacity = 0.55
+            legacyView.useSharedCache = true
+            legacyView.resumeDisplay()
+            self.micButtonLegacyBackgroundView = legacyView
+        }
         
         self.sendContainerNode = ASDisplayNode()
         self.sendContainerNode.layer.allowsGroupOpacity = true
@@ -235,8 +248,14 @@ public final class ChatTextInputActionButtonsNode: ASDisplayNode, ChatSendMessag
         }
         
         self.micButton.layer.allowsGroupOpacity = true
-        self.view.addSubview(self.micButtonBackgroundView)
-        self.micButtonBackgroundView.contentView.addSubview(self.micButton)
+        if #available(iOS 26.0, *) {
+            self.view.addSubview(self.micButtonBackgroundView)
+            self.micButtonBackgroundView.contentView.addSubview(self.micButton)
+        } else if let micButtonLegacyBackgroundView = self.micButtonLegacyBackgroundView {
+            self.view.addSubview(micButtonLegacyBackgroundView)
+            micButtonLegacyBackgroundView.addSubview(self.micButton)
+            // self.micButtonBackgroundView is not added, but we need to ensure layout updates don't crash
+        }
             
         self.addSubnode(self.sendContainerNode)
         self.sendContainerNode.view.addSubview(self.sendButtonBackgroundView)
@@ -345,8 +364,13 @@ public final class ChatTextInputActionButtonsNode: ASDisplayNode, ChatSendMessag
             self.textNode.isHidden = true
         }
     
-        transition.updateFrame(view: self.micButtonBackgroundView, frame: CGRect(origin: CGPoint(), size: size))
-        self.micButtonBackgroundView.update(size: size, cornerRadius: size.height * 0.5, isDark:  interfaceState.theme.overallDarkAppearance, tintColor: .init(kind: .panel, color: interfaceState.theme.chat.inputPanel.inputBackgroundColor.withMultipliedAlpha(0.7)), isInteractive: true, transition: ComponentTransition(transition))
+        if let micButtonLegacyBackgroundView = self.micButtonLegacyBackgroundView {
+             transition.updateFrame(view: micButtonLegacyBackgroundView, frame: CGRect(origin: CGPoint(), size: size))
+             micButtonLegacyBackgroundView.cornerRadius = size.height * 0.5
+        } else {
+             transition.updateFrame(view: self.micButtonBackgroundView, frame: CGRect(origin: CGPoint(), size: size))
+             self.micButtonBackgroundView.update(size: size, cornerRadius: size.height * 0.5, isDark:  interfaceState.theme.overallDarkAppearance, tintColor: .init(kind: .panel, color: interfaceState.theme.chat.inputPanel.inputBackgroundColor.withMultipliedAlpha(0.7)), isInteractive: true, transition: ComponentTransition(transition))
+        }
         
         transition.updateFrame(layer: self.micButton.layer, frame: CGRect(origin: CGPoint(), size: size))
         self.micButton.layoutItems()
@@ -463,5 +487,13 @@ public final class ChatTextInputActionButtonsNode: ASDisplayNode, ChatSendMessag
             return result
         }
         return nil
+    }
+    
+    public func updateLegacyLiquidGlassFps(fps: Int) {
+        self.micButtonLegacyBackgroundView?.resumeDisplay(fps: fps)
+    }
+    
+    public func pauseLegacyLiquidGlassDisplay() {
+        self.micButtonLegacyBackgroundView?.pauseDisplay()
     }
 }

@@ -136,17 +136,26 @@ public final class TabBarComponent: Component {
     public let items: [Item]
     public let selectedId: AnyHashable?
     public let isTablet: Bool
+    public let lensContainer: UIView?
+    public let targetView: UIView?
+    public let onInteractionChanged: ((Bool) -> Void)?
     
     public init(
         theme: PresentationTheme,
         items: [Item],
         selectedId: AnyHashable?,
-        isTablet: Bool
+        isTablet: Bool,
+        lensContainer: UIView? = nil,
+        targetView: UIView? = nil,
+        onInteractionChanged: ((Bool) -> Void)? = nil
     ) {
         self.theme = theme
         self.items = items
         self.selectedId = selectedId
         self.isTablet = isTablet
+        self.lensContainer = lensContainer
+        self.targetView = targetView
+        self.onInteractionChanged = onInteractionChanged
     }
     
     public static func ==(lhs: TabBarComponent, rhs: TabBarComponent) -> Bool {
@@ -160,6 +169,12 @@ public final class TabBarComponent: Component {
             return false
         }
         if lhs.isTablet != rhs.isTablet {
+            return false
+        }
+        if lhs.lensContainer !== rhs.lensContainer {
+            return false
+        }
+        if lhs.targetView !== rhs.targetView {
             return false
         }
         return true
@@ -283,6 +298,7 @@ public final class TabBarComponent: Component {
         @objc private func onTabSelectionGesture(_ recognizer: TabSelectionRecognizer) {
             switch recognizer.state {
             case .began:
+                self.component?.onInteractionChanged?(true)
                 if let itemId = self.item(at: recognizer.location(in: self)), let itemView = self.itemViews[itemId]?.view {
                     let startX = itemView.frame.minX - 4.0
                     self.selectionGestureState = (startX, startX)
@@ -295,6 +311,7 @@ public final class TabBarComponent: Component {
                     self.state?.updated(transition: .immediate, isLocal: true)
                 }
             case .ended, .cancelled:
+                self.component?.onInteractionChanged?(false)
                 self.selectionGestureState = nil
                 if let component = self.component, let itemId = self.item(at: recognizer.location(in: self)) {
                     guard let item = component.items.first(where: { $0.id == itemId }) else {
@@ -367,6 +384,17 @@ public final class TabBarComponent: Component {
             let _ = previousComponent
             
             self.overrideUserInterfaceStyle = component.theme.overallDarkAppearance ? .dark : .light
+            
+            if self.liquidLensView.lensContainer !== component.lensContainer {
+                self.liquidLensView.lensContainer = component.lensContainer
+            }
+            if self.liquidLensView.targetView !== component.targetView {
+                self.liquidLensView.targetView = component.targetView
+            }
+            
+            if #available(iOS 26.0, *) {
+                transition.setScale(view: self, scale: 1.0)
+            }
 
             let itemSize = CGSize(width: floor((availableSize.width - innerInset * 2.0) / CGFloat(component.items.count)), height: 56.0)
             let contentWidth: CGFloat = innerInset * 2.0 + CGFloat(component.items.count) * itemSize.width
@@ -437,7 +465,13 @@ public final class TabBarComponent: Component {
                     itemTransition.setFrame(view: itemComponentView, frame: itemFrame)
                     itemTransition.setPosition(view: selectedItemComponentView, position: itemFrame.center)
                     itemTransition.setBounds(view: selectedItemComponentView, bounds: CGRect(origin: CGPoint(), size: itemFrame.size))
-                    itemTransition.setScale(view: selectedItemComponentView, scale: self.selectionGestureState != nil ? 1.15 : 1.0)
+                    let scale: CGFloat
+                    if #available(iOS 26.0, *) {
+                        scale = self.selectionGestureState != nil ? 1.15 : 1.0
+                    } else {
+                        scale = 1.0
+                    }
+                    itemTransition.setScale(view: selectedItemComponentView, scale: scale)
                     
                     if let previousComponent, previousComponent.selectedId != item.id, isItemSelected {
                         itemComponentView.playSelectionAnimation()

@@ -165,6 +165,8 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode {
     
     private let activateArea: AccessibilityAreaNode
     
+    private let contentNode: ASDisplayNode
+    
     private var item: ItemListSwitchItem?
     
     public var tag: ItemListItemTag? {
@@ -207,10 +209,16 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode {
         
         self.activateArea = AccessibilityAreaNode()
         
+        self.contentNode = ASDisplayNode()
+        self.contentNode.isLayerBacked = false
+        self.contentNode.displaysAsynchronously = false
+        
         super.init(layerBacked: false, dynamicBounce: false)
         
-        self.addSubnode(self.titleNode)
-        self.addSubnode(self.switchNode)
+        self.addSubnode(self.contentNode)
+        
+        self.contentNode.addSubnode(self.titleNode)
+        self.contentNode.addSubnode(self.switchNode)
         self.addSubnode(self.switchGestureNode)
         self.addSubnode(self.activateArea)
         
@@ -230,7 +238,11 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode {
     override public func didLoad() {
         super.didLoad()
         
-        (self.switchNode.view as? UISwitch)?.addTarget(self, action: #selector(self.switchValueChanged(_:)), for: .valueChanged)
+        if let switchView = self.switchNode.view as? UISwitch {
+            switchView.addTarget(self, action: #selector(self.switchValueChanged(_:)), for: .valueChanged)
+        } else if let switchView = self.switchNode.view as? LiquidSwitchView {
+            switchView.addTarget(self, action: #selector(self.liquidSwitchValueChanged(_:)), for: .valueChanged)
+        }
         self.switchGestureNode.view.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(self.tapGesture(_:))))
     }
     
@@ -345,6 +357,8 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode {
                     
                     strongSelf.item = item
                     
+                    strongSelf.contentNode.frame = CGRect(origin: .zero, size: layout.contentSize)
+                    
                     strongSelf.activateArea.frame = CGRect(origin: CGPoint(x: params.leftInset, y: 0.0), size: CGSize(width: params.width - params.leftInset - params.rightInset, height: layout.contentSize.height))
                     
                     strongSelf.activateArea.accessibilityLabel = item.title
@@ -361,7 +375,7 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode {
                         var iconTransition = transition
                         if strongSelf.iconNode.supernode == nil {
                             iconTransition = .immediate
-                            strongSelf.addSubnode(strongSelf.iconNode)
+                            strongSelf.contentNode.addSubnode(strongSelf.iconNode)
                         }
                         if updateIcon {
                             strongSelf.iconNode.image = icon
@@ -421,7 +435,7 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode {
                                 strongSelf.topStripeNode.removeFromSupernode()
                             }
                             if strongSelf.bottomStripeNode.supernode == nil {
-                                strongSelf.insertSubnode(strongSelf.bottomStripeNode, at: 0)
+                                strongSelf.contentNode.insertSubnode(strongSelf.bottomStripeNode, at: 0)
                             }
                             if strongSelf.maskNode.supernode != nil {
                                 strongSelf.maskNode.removeFromSupernode()
@@ -429,16 +443,16 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode {
                             transition.updateFrame(node: strongSelf.bottomStripeNode, frame: CGRect(origin: CGPoint(x: leftInset, y: contentSize.height - separatorHeight), size: CGSize(width: params.width - leftInset, height: separatorHeight)))
                         case .blocks:
                             if strongSelf.backgroundNode.supernode == nil {
-                                strongSelf.insertSubnode(strongSelf.backgroundNode, at: 0)
+                                strongSelf.contentNode.insertSubnode(strongSelf.backgroundNode, at: 0)
                             }
                             if strongSelf.topStripeNode.supernode == nil {
-                                strongSelf.insertSubnode(strongSelf.topStripeNode, at: 1)
+                                strongSelf.contentNode.insertSubnode(strongSelf.topStripeNode, at: 1)
                             }
                             if strongSelf.bottomStripeNode.supernode == nil {
-                                strongSelf.insertSubnode(strongSelf.bottomStripeNode, at: 2)
+                                strongSelf.contentNode.insertSubnode(strongSelf.bottomStripeNode, at: 2)
                             }
                             if strongSelf.maskNode.supernode == nil {
-                                strongSelf.insertSubnode(strongSelf.maskNode, aboveSubnode: strongSelf.switchGestureNode)
+                                strongSelf.contentNode.insertSubnode(strongSelf.maskNode, aboveSubnode: strongSelf.backgroundNode)
                             }
                             
                             let hasCorners = itemListHasRoundedBlockLayout(params) && !item.noCorners
@@ -480,7 +494,7 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode {
                             strongSelf.textNode?.removeFromSupernode()
                             strongSelf.textNode = textNode
                             textNode.isUserInteractionEnabled = false
-                            strongSelf.addSubnode(textNode)
+                            strongSelf.contentNode.addSubnode(textNode)
                             
                             if transition.isAnimated {
                                 textNode.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.2)
@@ -510,6 +524,18 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode {
                             switchView.setOn(item.value, animated: animated)
                         }
                         switchView.isUserInteractionEnabled = item.enableInteractiveChanges
+                    } else if let switchView = strongSelf.switchNode.view as? LiquidSwitchView {
+                        switchView.targetView = strongSelf.contentNode.view
+                        switchView.thumbContainer = strongSelf.view
+                        
+                        let switchSize = switchView.intrinsicContentSize
+                        
+                        transition.updateFrame(node: strongSelf.switchNode, frame: CGRect(origin: CGPoint(x: params.width - params.rightInset - switchSize.width - 15.0, y: floor((contentSize.height - switchSize.height) / 2.0)), size: switchSize))
+                        strongSelf.switchGestureNode.frame = strongSelf.switchNode.frame
+                        if switchView.isOn != item.value {
+                            switchView.setOn(item.value, animated: animated)
+                        }
+                        switchView.isUserInteractionEnabled = item.enableInteractiveChanges
                     }
                     strongSelf.switchGestureNode.isHidden = item.enableInteractiveChanges && item.enabled
                     
@@ -523,36 +549,55 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode {
                             updateLockedIconImage = true
                         }
                         
-                        let lockedIconNode: ASImageNode
-                        if let current = strongSelf.lockedIconNode {
-                            lockedIconNode = current
+                        if let switchView = strongSelf.switchNode.view as? LiquidSwitchView {
+                             if updateLockedIconImage, let image = generateTintedImage(image: UIImage(bundleImageName: "Chat/Input/Accessory Panels/TextLockIcon"), color: item.value ? item.presentationData.theme.list.itemSwitchColors.positiveColor : item.presentationData.theme.list.itemSecondaryTextColor) {
+                                 switchView.icon = image
+                             } else if strongSelf.lockedIconNode != nil {
+                                 switchView.icon = nil
+                             }
+                             
+                             // Clean up legacy node if it exists
+                             if let lockedIconNode = strongSelf.lockedIconNode {
+                                 strongSelf.lockedIconNode = nil
+                                 lockedIconNode.removeFromSupernode()
+                             }
                         } else {
-                            lockedIconTransition = .immediate
-                            updateLockedIconImage = true
-                            lockedIconNode = ASImageNode()
-                            strongSelf.lockedIconNode = lockedIconNode
-                            strongSelf.insertSubnode(lockedIconNode, aboveSubnode: strongSelf.switchNode)
-                        }
-                        
-                        if updateLockedIconImage, let image = generateTintedImage(image: UIImage(bundleImageName: "Chat/Input/Accessory Panels/TextLockIcon"), color: item.value ? item.presentationData.theme.list.itemSwitchColors.positiveColor : item.presentationData.theme.list.itemSecondaryTextColor) {
-                            lockedIconNode.image = image
-                        }
-                        
-                        let switchFrame = strongSelf.switchNode.frame
-                        
-                        if let icon = lockedIconNode.image {
-                            let iconOrigin: CGPoint
-                            switch item.systemStyle {
-                            case .glass:
-                                iconOrigin = CGPoint(x: item.value ? switchFrame.maxX - icon.size.width - 16.0 + UIScreenPixel : switchFrame.minX + 16.0 - UIScreenPixel, y: switchFrame.minY + 8.0)
-                            case .legacy:
-                                iconOrigin = CGPoint(x: item.value ? switchFrame.maxX - icon.size.width - 11.0 : switchFrame.minX + 11.0, y: switchFrame.minY + 9.0)
+                            // Standard UISwitch Logic
+                            let lockedIconNode: ASImageNode
+                            if let current = strongSelf.lockedIconNode {
+                                lockedIconNode = current
+                            } else {
+                                lockedIconTransition = .immediate
+                                updateLockedIconImage = true
+                                lockedIconNode = ASImageNode()
+                                strongSelf.lockedIconNode = lockedIconNode
+                                strongSelf.contentNode.insertSubnode(lockedIconNode, aboveSubnode: strongSelf.switchNode)
                             }
-                            lockedIconTransition.updateFrame(node: lockedIconNode, frame: CGRect(origin: iconOrigin, size: icon.size))
+                            
+                            if updateLockedIconImage, let image = generateTintedImage(image: UIImage(bundleImageName: "Chat/Input/Accessory Panels/TextLockIcon"), color: item.value ? item.presentationData.theme.list.itemSwitchColors.positiveColor : item.presentationData.theme.list.itemSecondaryTextColor) {
+                                lockedIconNode.image = image
+                            }
+                            
+                            let switchFrame = strongSelf.switchNode.frame
+                            
+                            if let icon = lockedIconNode.image {
+                                let iconOrigin: CGPoint
+                                switch item.systemStyle {
+                                case .glass:
+                                    iconOrigin = CGPoint(x: item.value ? switchFrame.maxX - icon.size.width - 16.0 + UIScreenPixel : switchFrame.minX + 16.0 - UIScreenPixel, y: switchFrame.minY + 8.0)
+                                case .legacy:
+                                    iconOrigin = CGPoint(x: item.value ? switchFrame.maxX - icon.size.width - 11.0 : switchFrame.minX + 11.0, y: switchFrame.minY + 9.0)
+                                }
+                                lockedIconTransition.updateFrame(node: lockedIconNode, frame: CGRect(origin: iconOrigin, size: icon.size))
+                            }
                         }
                     } else if let lockedIconNode = strongSelf.lockedIconNode {
                         strongSelf.lockedIconNode = nil
                         lockedIconNode.removeFromSupernode()
+                         // Also clear liquid icon if applicable
+                        if let switchView = strongSelf.switchNode.view as? LiquidSwitchView {
+                            switchView.icon = nil
+                        }
                     }
                     
                     if let component = item.titleBadgeComponent {
@@ -574,7 +619,7 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode {
                             var titleBadgeTransition = transition
                             if view.superview == nil {
                                 titleBadgeTransition = .immediate
-                                strongSelf.view.addSubview(view)
+                                strongSelf.contentNode.view.addSubview(view)
                             }
                             titleBadgeTransition.updateFrame(view: view, frame: CGRect(origin: CGPoint(x: strongSelf.titleNode.frame.maxX + 7.0, y: floor((contentSize.height - badgeSize.height) / 2.0)), size: badgeSize))
                         }
@@ -621,9 +666,9 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode {
                     anchorNode = self.backgroundNode
                 }
                 if let anchorNode = anchorNode {
-                    self.insertSubnode(self.highlightedBackgroundNode, aboveSubnode: anchorNode)
+                    self.contentNode.insertSubnode(self.highlightedBackgroundNode, aboveSubnode: anchorNode)
                 } else {
-                    self.addSubnode(self.highlightedBackgroundNode)
+                    self.contentNode.addSubnode(self.highlightedBackgroundNode)
                 }
             }
         } else {
@@ -663,13 +708,29 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode {
         }
     }
     
+    @objc private func liquidSwitchValueChanged(_ switchView: LiquidSwitchView) {
+        if let item = self.item {
+            let value = switchView.isOn
+            item.updated(value)
+        }
+    }
+    
     @objc private func tapGesture(_ recognizer: UITapGestureRecognizer) {
-        if let item = self.item, let switchView = self.switchNode.view as? UISwitch, case .ended = recognizer.state {
-            if item.enabled && !item.displayLocked {
-                let value = switchView.isOn
-                item.updated(!value)
-            } else {
-                item.activatedWhileDisabled()
+        if let item = self.item, case .ended = recognizer.state {
+            var toggle = false
+            var currentValue = false
+            
+            if let switchView = self.switchNode.view as? UISwitch {
+                toggle = true
+                currentValue = switchView.isOn
+            }
+            
+            if toggle {
+                if item.enabled && !item.displayLocked {
+                    item.updated(!currentValue)
+                } else {
+                    item.activatedWhileDisabled()
+                }
             }
         }
     }

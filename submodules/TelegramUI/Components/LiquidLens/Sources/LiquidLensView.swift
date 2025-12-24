@@ -93,10 +93,29 @@ public final class LiquidLensView: UIView {
     public let contentView: UIView
     private let restingBackgroundView: RestingBackgroundView
     
-    private var legacySelectionView: GlassBackgroundView.ContentImageView?
     private var legacyContentMaskView: UIView?
     private var legacyContentMaskBlobView: UIImageView?
     private var legacyLiftedContentBlobMaskView: UIImageView?
+    
+    private var legacyLiquidLensView: LegacyLiquidLensView?
+    
+    public var lensContainer: UIView? {
+        get {
+            return self.legacyLiquidLensView?.lensContainer
+        }
+        set {
+            self.legacyLiquidLensView?.lensContainer = newValue
+        }
+    }
+    
+    public var targetView: UIView? {
+        get {
+            return self.legacyLiquidLensView?.targetView
+        }
+        set {
+            self.legacyLiquidLensView?.targetView = newValue
+        }
+    }
 
     public var selectedContentView: UIView {
         return self.liftedContainerView
@@ -132,11 +151,6 @@ public final class LiquidLensView: UIView {
 
         super.init(frame: frame)
         
-        self.backgroundContainerContainer.addSubview(self.backgroundContainer)
-        self.addSubview(self.backgroundContainerContainer)
-        
-        self.backgroundContainer.contentView.addSubview(self.backgroundView)
-        self.backgroundView.contentView.addSubview(self.containerView)
         self.containerView.isUserInteractionEnabled = false
         
         if #available(iOS 26.0, *) {
@@ -150,6 +164,12 @@ public final class LiquidLensView: UIView {
         }
         
         if let lensView = self.lensView {
+            self.backgroundContainerContainer.addSubview(self.backgroundContainer)
+            self.addSubview(self.backgroundContainerContainer)
+            
+            self.backgroundContainer.contentView.addSubview(self.backgroundView)
+            self.backgroundView.contentView.addSubview(self.containerView)
+            
             self.backgroundContainer.layer.zPosition = 1
             lensView.layer.zPosition = 10.0
             
@@ -192,9 +212,11 @@ public final class LiquidLensView: UIView {
             
             lensView.setValue(UIColor(white: 0.0, alpha: 0.1), forKey: "restingBackgroundColor")
         } else {
-            let legacySelectionView = GlassBackgroundView.ContentImageView()
-            self.legacySelectionView = legacySelectionView
-            self.backgroundView.contentView.insertSubview(legacySelectionView, at: 0)
+            self.addSubview(self.containerView)
+
+            let legacyLiquidLensView = LegacyLiquidLensView(frame: CGRect(), lensContainer: nil)
+            self.legacyLiquidLensView = legacyLiquidLensView
+            self.insertSubview(legacyLiquidLensView, belowSubview: self.containerView)
             
             let legacyContentMaskView = UIView()
             legacyContentMaskView.backgroundColor = .white
@@ -336,20 +358,51 @@ public final class LiquidLensView: UIView {
         if let legacyContentMaskView = self.legacyContentMaskView {
             transition.setFrame(view: legacyContentMaskView, frame: CGRect(origin: CGPoint(), size: params.size))
         }
-        if let legacyContentMaskBlobView = self.legacyContentMaskBlobView, let legacyLiftedContentBlobMaskView = self.legacyLiftedContentBlobMaskView, let legacySelectionView = self.legacySelectionView {
-            let lensFrame = baseLensFrame.insetBy(dx: 4.0, dy: 4.0)
-            let effectiveLensFrame = lensFrame.insetBy(dx: params.isLifted ? -2.0 : 0.0, dy: params.isLifted ? -2.0 : 0.0)
+        if let legacyContentMaskBlobView = self.legacyContentMaskBlobView, let legacyLiftedContentBlobMaskView = self.legacyLiftedContentBlobMaskView {
+            let baseWidth: CGFloat = 84.0
+            let baseHeight: CGFloat = 56.0
             
-            if legacyContentMaskBlobView.image?.size.height != lensFrame.height {
-                legacyContentMaskBlobView.image = generateStretchableFilledCircleImage(diameter: lensFrame.height, color: .black)
+            let scale: CGFloat = params.isLifted ? 1.2 : 1.0
+            let width = baseWidth * scale
+            let height = baseHeight * scale
+            
+            let padding: CGFloat = 8.0
+            let centerX = max(padding + width / 2.0, min(params.size.width - padding - width / 2.0, params.selectionX + params.selectionWidth / 2.0))
+            let centerY = params.size.height / 2.0
+            
+            let effectiveLensFrame = CGRect(x: centerX - width / 2.0, y: centerY - height / 2.0, width: width, height: height)
+            
+            if legacyContentMaskBlobView.image?.size.height != effectiveLensFrame.height {
+                legacyContentMaskBlobView.image = generateStretchableFilledCircleImage(diameter: effectiveLensFrame.height, color: .black)
                 legacyLiftedContentBlobMaskView.image = legacyContentMaskBlobView.image
-                legacySelectionView.image = generateStretchableFilledCircleImage(diameter: lensFrame.height, color: .white)?.withRenderingMode(.alwaysTemplate)
             }
             transition.setFrame(view: legacyContentMaskBlobView, frame: effectiveLensFrame)
             transition.setFrame(view: legacyLiftedContentBlobMaskView, frame: effectiveLensFrame)
             
-            legacySelectionView.tintColor = UIColor(white: params.isDark ? 1.0 : 0.0, alpha: params.isDark ? 0.1 : 0.075)
-            transition.setFrame(view: legacySelectionView, frame: effectiveLensFrame)
+            if let legacyLiquidLensView = self.legacyLiquidLensView {
+                transition.setFrame(view: legacyLiquidLensView, frame: CGRect(origin: CGPoint(), size: params.size))
+                
+                let lensWidth = LegacyLiquidLensView.baseWidth
+                let totalWidth = params.size.width
+                // Target center X of the selection
+                let targetCenterX = params.selectionX + params.selectionWidth / 2.0
+                
+                // Calculate value (0.0 - 1.0)
+                // value = 0 when center is at (padding + lensWidth/2)
+                // value = 1 when center is at (totalWidth - padding - lensWidth/2)
+                // In LegacyLiquidLensView, paddingW is 0.0
+                
+                let padding: CGFloat = 8.0
+                let availableTrackWidth = totalWidth - (padding * 2.0) - lensWidth
+                if availableTrackWidth > 0 {
+                   let value = (targetCenterX - padding - lensWidth / 2.0) / availableTrackWidth
+                   legacyLiquidLensView.value = Float(value)
+                } else {
+                   legacyLiquidLensView.value = 0.5
+                }
+                
+                legacyLiquidLensView.setLifted(params.isLifted, animated: !transition.animation.isImmediate)
+            }
         }
 
         transition.setFrame(view: self.restingBackgroundView, frame: CGRect(origin: CGPoint(), size: params.size))

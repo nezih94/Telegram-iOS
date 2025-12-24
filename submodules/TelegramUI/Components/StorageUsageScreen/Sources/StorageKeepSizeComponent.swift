@@ -77,6 +77,7 @@ final class StorageKeepSizeComponent: Component {
     class View: UIView {
         private let titles: [ComponentView<Empty>]
         private let slider: ComponentView<Empty>
+        private let contentContainer = UIView()
         //private var sliderView: TGPhotoEditorSliderView?
         
         private var component: StorageKeepSizeComponent?
@@ -90,6 +91,8 @@ final class StorageKeepSizeComponent: Component {
             
             self.clipsToBounds = true
             self.layer.cornerRadius = 26.0
+            
+            self.addSubview(self.contentContainer)
         }
         
         required init?(coder: NSCoder) {
@@ -105,6 +108,8 @@ final class StorageKeepSizeComponent: Component {
             if themeUpdated {
                 self.backgroundColor = component.theme.list.itemBlocksBackgroundColor
             }
+            
+            self.contentContainer.frame = CGRect(origin: .zero, size: availableSize)
             
             let height: CGFloat = 96.0
             
@@ -124,7 +129,7 @@ final class StorageKeepSizeComponent: Component {
                 let titleSize = titleSizes[i]
                 if let titleView = self.titles[i].view {
                     if titleView.superview == nil {
-                        self.addSubview(titleView)
+                        self.contentContainer.addSubview(titleView)
                     }
                     
                     var position: CGFloat = 18.0 + delta * CGFloat(i)
@@ -137,7 +142,7 @@ final class StorageKeepSizeComponent: Component {
                 }
             }
             
-            let sliderSize = self.slider.update(
+                let sliderSize = self.slider.update(
                 transition: transition,
                 component: AnyComponent(
                     SliderComponent(
@@ -160,9 +165,15 @@ final class StorageKeepSizeComponent: Component {
             )
             if let sliderView = self.slider.view {
                 if sliderView.superview == nil {
-                    self.addSubview(sliderView)
+                    self.contentContainer.addSubview(sliderView)
                 }
                 transition.setFrame(view: sliderView, frame: CGRect(origin: CGPoint(x: floorToScreenPixels((availableSize.width - sliderSize.width) / 2.0), y: 41.0), size: sliderSize))
+                
+                // Configure Lens
+                if let componentView = sliderView as? SliderComponent.View, let liquidSlider = componentView.liquidSliderView {
+                    liquidSlider.thumbContainer = self
+                    liquidSlider.targetView = self.contentContainer
+                }
             }
                         
             return CGSize(width: availableSize.width, height: height)

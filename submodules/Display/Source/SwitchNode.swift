@@ -24,7 +24,11 @@ open class SwitchNode: ASDisplayNode {
         didSet {
             if self.isNodeLoaded {
                 if oldValue != self.frameColor {
-                    (self.view as! UISwitch).tintColor = self.frameColor
+                    if let view = self.view as? UISwitch {
+                        view.tintColor = self.frameColor
+                    } else if let view = self.view as? LiquidSwitchView {
+                        view.offTintColor = self.frameColor
+                    }
                 }
             }
         }
@@ -32,7 +36,11 @@ open class SwitchNode: ASDisplayNode {
     public var handleColor = UIColor(rgb: 0xffffff) {
         didSet {
             if self.isNodeLoaded {
-                //(self.view as! UISwitch).thumbTintColor = self.handleColor
+                if self.view is UISwitch {
+                    // TODO: handle UISwitch
+                } else if let view = self.view as? LiquidSwitchView {
+                    view.thumbColor = self.handleColor
+                }
             }
         }
     }
@@ -40,7 +48,11 @@ open class SwitchNode: ASDisplayNode {
         didSet {
             if self.isNodeLoaded {
                 if oldValue != self.contentColor {
-                    (self.view as! UISwitch).onTintColor = self.contentColor
+                    if let view = self.view as? UISwitch {
+                        view.onTintColor = self.contentColor
+                    } else if let view = self.view as? LiquidSwitchView {
+                        view.onTintColor = self.contentColor
+                    }
                 }
             }
         }
@@ -54,7 +66,11 @@ open class SwitchNode: ASDisplayNode {
             if (value != self._isOn) {
                 self._isOn = value
                 if self.isNodeLoaded {
-                    (self.view as! UISwitch).setOn(value, animated: false)
+                    if let view = self.view as? UISwitch {
+                        view.setOn(value, animated: false)
+                    } else if let view = self.view as? LiquidSwitchView {
+                        view.setOn(value, animated: false)
+                    }
                 }
             }
         }
@@ -64,7 +80,11 @@ open class SwitchNode: ASDisplayNode {
         super.init()
         
         self.setViewBlock({
-            return SwitchNodeView()
+            if #available(iOS 26.0, *) {
+                return SwitchNodeView()
+            } else {
+                return LiquidSwitchView()
+            }
         })
     }
     
@@ -73,31 +93,47 @@ open class SwitchNode: ASDisplayNode {
         
         self.view.isAccessibilityElement = false
         
-        (self.view as! UISwitch).backgroundColor = self.backgroundColor
-        (self.view as! UISwitch).tintColor = self.frameColor
-        (self.view as! UISwitch).onTintColor = self.contentColor
-        
-        (self.view as! UISwitch).setOn(self._isOn, animated: false)
-        
-        (self.view as! UISwitch).addTarget(self, action: #selector(switchValueChanged(_:)), for: .valueChanged)
+        if let view = self.view as? UISwitch {
+            view.backgroundColor = self.backgroundColor
+            view.tintColor = self.frameColor
+            view.onTintColor = self.contentColor
+            view.setOn(self._isOn, animated: false)
+            view.addTarget(self, action: #selector(switchValueChanged(_:)), for: .valueChanged)
+        } else if let view = self.view as? LiquidSwitchView {
+            view.backgroundColor = self.backgroundColor
+            view.offTintColor = self.frameColor
+            view.onTintColor = self.contentColor
+            view.thumbColor = self.handleColor
+            view.setOn(self._isOn, animated: false)
+            view.addTarget(self, action: #selector(liquidSwitchValueChanged(_:)), for: .valueChanged)
+        }
     }
     
     public func setOn(_ value: Bool, animated: Bool) {
         self._isOn = value
         if self.isNodeLoaded {
-            (self.view as! UISwitch).setOn(value, animated: animated)
+            if let view = self.view as? UISwitch {
+                view.setOn(value, animated: animated)
+            } else if let view = self.view as? LiquidSwitchView {
+                view.setOn(value, animated: animated)
+            }
         }
     }
     
     override open func calculateSizeThatFits(_ constrainedSize: CGSize) -> CGSize {
         if #available(iOS 26.0, *) {
-            return CGSize(width: 63.0, height: 28.0)
-        } else {
             return CGSize(width: 51.0, height: 31.0)
+        } else {
+            return CGSize(width: 62.0, height: 28.0) // Matches LiquidSwitchView intrinsic size
         }
     }
     
     @objc func switchValueChanged(_ view: UISwitch) {
+        self._isOn = view.isOn
+        self.valueUpdated?(view.isOn)
+    }
+    
+    @objc func liquidSwitchValueChanged(_ view: LiquidSwitchView) {
         self._isOn = view.isOn
         self.valueUpdated?(view.isOn)
     }

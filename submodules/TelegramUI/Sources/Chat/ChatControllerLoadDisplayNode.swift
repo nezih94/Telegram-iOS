@@ -1298,6 +1298,7 @@ extension ChatControllerImpl {
             guard let self else {
                 return
             }
+            self.chatDisplayNode.transitionEndTime = CACurrentMediaTime() + 2.0
             
             if case let .customChatContents(contents) = self.presentationInterfaceState.subject, case .hashTagSearch = contents.kind {
                 self.chatDisplayNode.historyNode.scrollToEndOfHistory()
@@ -1331,6 +1332,7 @@ extension ChatControllerImpl {
             guard let self else {
                 return
             }
+            self.chatDisplayNode.transitionEndTime = CACurrentMediaTime() + 2.0
             
             if self.presentationInterfaceState.search?.resultsState != nil {
                 self.interfaceInteraction?.navigateMessageSearch(.earlier)
@@ -1338,20 +1340,23 @@ extension ChatControllerImpl {
         }
         
         self.chatDisplayNode.navigateButtons.mentionsPressed = { [weak self] in
-            if let strongSelf = self, strongSelf.isNodeLoaded, let peerId = strongSelf.chatLocation.peerId {
-                let signal = strongSelf.context.engine.messages.earliestUnseenPersonalMentionMessage(peerId: peerId, threadId: strongSelf.chatLocation.threadId)
-                strongSelf.navigationActionDisposable.set((signal |> deliverOnMainQueue).startStrict(next: { result in
-                    if let strongSelf = self {
-                        switch result {
-                            case let .result(messageId):
-                                if let messageId = messageId {
-                                    strongSelf.navigateToMessage(from: nil, to: .id(messageId, NavigateToMessageParams(timestamp: nil, quote: nil)))
-                                }
-                            case .loading:
-                                break
+            if let strongSelf = self, strongSelf.isNodeLoaded {
+                strongSelf.chatDisplayNode.transitionEndTime = CACurrentMediaTime() + 2.0
+                if let peerId = strongSelf.chatLocation.peerId {
+                    let signal = strongSelf.context.engine.messages.earliestUnseenPersonalMentionMessage(peerId: peerId, threadId: strongSelf.chatLocation.threadId)
+                    strongSelf.navigationActionDisposable.set((signal |> deliverOnMainQueue).startStrict(next: { result in
+                        if let strongSelf = self {
+                            switch result {
+                                case let .result(messageId):
+                                    if let messageId = messageId {
+                                        strongSelf.navigateToMessage(from: nil, to: .id(messageId, NavigateToMessageParams(timestamp: nil, quote: nil)))
+                                    }
+                                case .loading:
+                                    break
+                            }
                         }
-                    }
-                }))
+                    }))
+                }
             }
         }
         
@@ -1395,15 +1400,17 @@ extension ChatControllerImpl {
         }
         
         self.chatDisplayNode.navigateButtons.reactionsPressed = { [weak self] in
-            if let strongSelf = self, strongSelf.isNodeLoaded, let peerId = strongSelf.chatLocation.peerId {
-                let signal = strongSelf.context.engine.messages.earliestUnseenPersonalReactionMessage(peerId: peerId, threadId: strongSelf.chatLocation.threadId)
-                strongSelf.navigationActionDisposable.set((signal |> deliverOnMainQueue).startStrict(next: { result in
-                    if let strongSelf = self {
-                        switch result {
-                            case let .result(messageId):
-                                if let messageId = messageId {
-                                    strongSelf.chatDisplayNode.historyNode.suspendReadingReactions = true
-                                    strongSelf.navigateToMessage(from: nil, to: .id(messageId, NavigateToMessageParams(timestamp: nil, quote: nil)), scrollPosition: .center(.top), completion: {
+            if let strongSelf = self, strongSelf.isNodeLoaded {
+                strongSelf.chatDisplayNode.transitionEndTime = CACurrentMediaTime() + 2.0
+                if let peerId = strongSelf.chatLocation.peerId {
+                    let signal = strongSelf.context.engine.messages.earliestUnseenPersonalReactionMessage(peerId: peerId, threadId: strongSelf.chatLocation.threadId)
+                    strongSelf.navigationActionDisposable.set((signal |> deliverOnMainQueue).startStrict(next: { result in
+                        if let strongSelf = self {
+                            switch result {
+                                case let .result(messageId):
+                                    if let messageId = messageId {
+                                        strongSelf.chatDisplayNode.historyNode.suspendReadingReactions = true
+                                        strongSelf.navigateToMessage(from: nil, to: .id(messageId, NavigateToMessageParams(timestamp: nil, quote: nil)), scrollPosition: .center(.top), completion: {
                                         guard let strongSelf = self else {
                                             return
                                         }
@@ -1517,9 +1524,10 @@ extension ChatControllerImpl {
                                 }
                             case .loading:
                                 break
+                            }
                         }
-                    }
-                }))
+                    }))
+                }
             }
         }
         

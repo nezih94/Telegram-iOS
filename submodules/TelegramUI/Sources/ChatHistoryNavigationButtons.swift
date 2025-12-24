@@ -57,6 +57,15 @@ final class ChatHistoryNavigationButtons: ASDisplayNode {
         }
     }
     
+    var targetView: UIView? {
+        didSet {
+            self.reactionsButton.targetView = self.targetView
+            self.mentionsButton.targetView = self.targetView
+            self.downButton.targetView = self.targetView
+            self.upButton.targetView = self.targetView
+        }
+    }
+    
     var unreadCount: Int32 = 0 {
         didSet {
             if self.unreadCount != 0 {
@@ -311,5 +320,19 @@ final class ChatHistoryNavigationButtons: ASDisplayNode {
                 self.downButton.layer.animateScale(from: 0.1, to: 1.0, duration: 0.5, timingFunction: kCAMediaTimingFunctionSpring, removeOnCompletion: true)
             }
         }
+    }
+    
+    func updateLegacyLiquidGlassFps(fps: Int) {
+        self.reactionsButton.updateLegacyLiquidGlassFps(fps: fps)
+        self.mentionsButton.updateLegacyLiquidGlassFps(fps: fps)
+        self.downButton.updateLegacyLiquidGlassFps(fps: fps)
+        self.upButton.updateLegacyLiquidGlassFps(fps: fps)
+    }
+    
+    func pauseLegacyLiquidGlassDisplay() {
+        self.reactionsButton.pauseLegacyLiquidGlassDisplay()
+        self.mentionsButton.pauseLegacyLiquidGlassDisplay()
+        self.downButton.pauseLegacyLiquidGlassDisplay()
+        self.upButton.pauseLegacyLiquidGlassDisplay()
     }
 }

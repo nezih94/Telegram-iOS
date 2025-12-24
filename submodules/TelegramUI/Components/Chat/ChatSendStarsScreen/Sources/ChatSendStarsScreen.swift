@@ -914,6 +914,7 @@ private final class ChatSendStarsScreenComponent: Component {
         private let scrollView: ScrollView
         private let scrollContentClippingView: SparseContainerView
         private let scrollContentView: UIView
+        private let contentContainer: UIView
         private let hierarchyTrackingNode: HierarchyTrackingNode
         
         private var balanceOverlay = ComponentView<Empty>()
@@ -1004,6 +1005,7 @@ private final class ChatSendStarsScreenComponent: Component {
             self.scrollContentClippingView.clipsToBounds = true
             
             self.scrollContentView = UIView()
+            self.contentContainer = UIView()
             
             self.hierarchyTrackingNode = HierarchyTrackingNode()
             
@@ -1034,6 +1036,7 @@ private final class ChatSendStarsScreenComponent: Component {
             self.scrollContentClippingView.addSubview(self.scrollView)
             
             self.scrollView.addSubview(self.scrollContentView)
+            self.scrollContentView.addSubview(self.contentContainer)
             
             self.containerView.addSubview(self.navigationBarContainer)
             
@@ -1689,13 +1692,18 @@ private final class ChatSendStarsScreenComponent: Component {
             
             if let sliderView = self.slider.view, let sliderBackgroundView = self.sliderBackground.view {
                 if sliderView.superview == nil {
-                    self.scrollContentView.addSubview(self.badgeStars)
-                    self.scrollContentView.addSubview(sliderBackgroundView)
-                    self.scrollContentView.addSubview(sliderView)
+                    self.contentContainer.addSubview(self.badgeStars)
+                    self.contentContainer.addSubview(sliderBackgroundView)
+                    self.contentContainer.addSubview(sliderView)
                     
                     if isOnlyDisplay {
                         sliderView.isUserInteractionEnabled = false
                     }
+                }
+                
+                if let componentView = sliderView as? SliderComponent.View, let liquidSlider = componentView.liquidSliderView {
+                    liquidSlider.thumbContainer = self.scrollContentView
+                    liquidSlider.targetView = self.contentContainer
                 }
                 transition.setFrame(view: sliderView, frame: sliderFrame)
                 
@@ -1722,7 +1730,7 @@ private final class ChatSendStarsScreenComponent: Component {
                         if isOnlyDisplay {
                             badgeView.isUserInteractionEnabled = false
                         }
-                        self.scrollContentView.insertSubview(badgeView, belowSubview: self.badgeStars)
+                        self.contentContainer.insertSubview(badgeView, belowSubview: self.badgeStars)
                     }
                     
                     let badgeSideInset = sideInset + 15.0
@@ -1799,7 +1807,7 @@ private final class ChatSendStarsScreenComponent: Component {
                     )
                     if let perkComponentView = perkView.view {
                         if perkComponentView.superview == nil {
-                            self.scrollContentView.addSubview(perkComponentView)
+                            self.contentContainer.addSubview(perkComponentView)
                         }
                         transition.setFrame(view: perkComponentView, frame: perkFrame)
                     }
@@ -2007,7 +2015,7 @@ private final class ChatSendStarsScreenComponent: Component {
                 let descriptionTextFrame = CGRect(origin: CGPoint(x: floor((availableSize.width - descriptionTextSize.width) * 0.5), y: contentHeight), size: descriptionTextSize)
                 if let descriptionTextView = descriptionText.view {
                     if descriptionTextView.superview == nil {
-                        self.scrollContentView.addSubview(descriptionTextView)
+                        self.contentContainer.addSubview(descriptionTextView)
                     }
                     transition.setFrame(view: descriptionTextView, frame: descriptionTextFrame)
                 }
@@ -2095,7 +2103,7 @@ private final class ChatSendStarsScreenComponent: Component {
                 let liveStreamMessagePreviewFrame = CGRect(origin: CGPoint(x: floor((fillingSize - liveStreamMessagePreviewSize.width) * 0.5), y: contentHeight), size: liveStreamMessagePreviewSize)
                 if let liveStreamMessagePreviewView = liveStreamMessagePreview.view {
                     if liveStreamMessagePreviewView.superview == nil {
-                        self.scrollContentView.addSubview(liveStreamMessagePreviewView)
+                        self.contentContainer.addSubview(liveStreamMessagePreviewView)
                     }
                     transition.setFrame(view: liveStreamMessagePreviewView, frame: liveStreamMessagePreviewFrame)
                 }
@@ -2127,7 +2135,7 @@ private final class ChatSendStarsScreenComponent: Component {
                         } else {
                             topPeersLeftSeparator = SimpleLayer()
                             self.topPeersLeftSeparator = topPeersLeftSeparator
-                            self.scrollContentView.layer.addSublayer(topPeersLeftSeparator)
+                            self.contentContainer.layer.addSublayer(topPeersLeftSeparator)
                         }
                         
                         let topPeersRightSeparator: SimpleLayer
@@ -2136,7 +2144,7 @@ private final class ChatSendStarsScreenComponent: Component {
                         } else {
                             topPeersRightSeparator = SimpleLayer()
                             self.topPeersRightSeparator = topPeersRightSeparator
-                            self.scrollContentView.layer.addSublayer(topPeersRightSeparator)
+                            self.contentContainer.layer.addSublayer(topPeersRightSeparator)
                         }
                         
                         let topPeersTitleBackground: SimpleLayer
@@ -2145,7 +2153,7 @@ private final class ChatSendStarsScreenComponent: Component {
                         } else {
                             topPeersTitleBackground = SimpleLayer()
                             self.topPeersTitleBackground = topPeersTitleBackground
-                            self.scrollContentView.layer.addSublayer(topPeersTitleBackground)
+                            self.contentContainer.layer.addSublayer(topPeersTitleBackground)
                         }
                         
                         let topPeersTitle: ComponentView<Empty>
@@ -2177,7 +2185,7 @@ private final class ChatSendStarsScreenComponent: Component {
                         let topPeersTitleFrame = CGRect(origin: CGPoint(x: topPeersBackgroundFrame.minX + floor((topPeersBackgroundFrame.width - topPeersTitleSize.width) * 0.5), y: topPeersBackgroundFrame.minY + floor((topPeersBackgroundFrame.height - topPeersTitleSize.height) * 0.5)), size: topPeersTitleSize)
                         if let topPeersTitleView = topPeersTitle.view {
                             if topPeersTitleView.superview == nil {
-                                self.scrollContentView.addSubview(topPeersTitleView)
+                                self.contentContainer.addSubview(topPeersTitleView)
                             }
                             transition.setFrame(view: topPeersTitleView, frame: topPeersTitleFrame)
                         }
@@ -2352,7 +2360,7 @@ private final class ChatSendStarsScreenComponent: Component {
                         if let itemComponentView = itemView.view {
                             var animateItem = animateItems
                             if itemComponentView.superview == nil {
-                                self.scrollContentView.addSubview(itemComponentView)
+                                self.contentContainer.addSubview(itemComponentView)
                                 animateItem = false
                                 ComponentTransition.immediate.setScale(view: itemComponentView, scale: 0.001)
                                 itemComponentView.alpha = 0.0
@@ -2383,7 +2391,7 @@ private final class ChatSendStarsScreenComponent: Component {
                 
                 if case .message = reactData.reactSubject {
                     if self.anonymousSeparator.superlayer == nil {
-                        self.scrollContentView.layer.addSublayer(self.anonymousSeparator)
+                        self.contentContainer.layer.addSublayer(self.anonymousSeparator)
                     }
                     
                     self.anonymousSeparator.backgroundColor = environment.theme.list.itemPlainSeparatorColor.cgColor
@@ -2461,7 +2469,7 @@ private final class ChatSendStarsScreenComponent: Component {
                     let anonymousContentsFrame = CGRect(origin: CGPoint(x: floor((availableSize.width - anonymousContentsSize.width) * 0.5), y: contentHeight), size: anonymousContentsSize)
                     if let anonymousContentsView = self.anonymousContents.view {
                         if anonymousContentsView.superview == nil {
-                            self.scrollContentView.addSubview(anonymousContentsView)
+                            self.contentContainer.addSubview(anonymousContentsView)
                         }
                         transition.setFrame(view: anonymousContentsView, frame: anonymousContentsFrame)
                     }
@@ -2707,6 +2715,7 @@ private final class ChatSendStarsScreenComponent: Component {
             self.itemLayout = ItemLayout(containerSize: availableSize, containerInset: containerInset, containerCornerRadius: environment.deviceMetrics.screenCornerRadius, bottomInset: environment.safeInsets.bottom, topInset: topInset)
             
             transition.setFrame(view: self.scrollContentView, frame: CGRect(origin: CGPoint(x: 0.0, y: topInset + containerInset), size: CGSize(width: availableSize.width, height: contentHeight)))
+            transition.setFrame(view: self.contentContainer, frame: CGRect(origin: CGPoint(), size: CGSize(width: availableSize.width, height: contentHeight)))
             
             transition.setPosition(layer: self.backgroundLayer, position: CGPoint(x: availableSize.width / 2.0, y: availableSize.height / 2.0))
             transition.setBounds(layer: self.backgroundLayer, bounds: CGRect(origin: CGPoint(), size: CGSize(width: fillingSize, height: availableSize.height)))
